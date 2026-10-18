@@ -49,8 +49,6 @@ The next Windows run passed that browser regression but exposed a separate packa
 boundary: `opsis_render_board` hit the bridge's 20-second HTTP timeout before its existing
 30-second tool deadline. Keep the single outer deadline, remove the premature nested timeout
 and include the returned MCP error in integration failures; do not retry or skip the render.
-Changes to `.github/` intentionally retain the VPS baseline-review hold after a
-future user promotion; no server baseline is changed by this task.
 
 Canvas/sketch overlap follow-up (2026-10-13, user request): native concepts and
 model-authored drawings were laid out independently; follow-up sketches could sit
@@ -71,11 +69,11 @@ assertions. Added regressions exercise review, rendered SVG path/text clearance,
 Arrange/undo/redo/reload, ownership and Fit on both hosts. Tightened the new test
 to wait for asynchronous Arrange rather than an old Saved badge; its final offline
 font fixture avoids screenshot waits on Google's CDN. Production-bundled frontend
-also verified with an isolated Playwright CLI profile. Hosted CI and VPS evidence
-belong to the delivery PR; deployment does not mutate existing saved layouts.
+also verified with an isolated Playwright CLI profile. Hosted CI evidence belongs to
+the delivery PR; updating does not mutate existing saved layouts.
 Refresh, then use Arrange downward and Fit diagram for existing boards. No paid
 provider calls or real-account data changes. The user explicitly authorized this
-task's PR merge and VPS deployment after CI passes.
+task's PR merge after CI passes.
 
 First hosted run (38352850980, `bc31ceb`) caught a real drawing-aware Fit regression:
 Ubuntu's offline font wraps the heading onto another line, exceeding the inherited
@@ -88,8 +86,8 @@ tests, both browser scenarios on Fastify and the rebuilt Go host, database/MCP
 integration and all 28 isolated hidden WebView checks. Assertions are unchanged
 and the narrower heading makes the platform-specific case explicit.
 
-Codex invalid-arrow/deadline follow-up (2026-10-13, user request): VPS logs show
-the previous schema fix reached generation successfully. The latest answer had
+Codex invalid-arrow/deadline follow-up (2026-10-13, user request): the previous
+schema fix reached generation successfully. The latest answer had
 four points for an arrow in `sketchEdits.put`; the one validation repair was
 interrupted by the browser host's 180-second total deadline. Generic cancellation
 then produced a misleading CLI login/model/usage message. Encode point counts at
@@ -102,13 +100,12 @@ compact and unchanged. Verified locally: lint/typecheck, Rust check/26 tests, al
 646 unit/API/schema tests, native vet/race suite, 13 release-policy tests, rebuilt
 Linux executable, packaged database/MCP integration and all 28 isolated hidden
 WebView checks. Full web and packaged browser suites are running on separate ports
-and artifact directories; final browser, hosted CI and deployment evidence belongs
-to this follow-up's delivery PR. The user explicitly authorized its merge and VPS
-deployment after CI passes. No roadmap goal is completed; live-provider generation
-remains unverified.
+and artifact directories; final browser and hosted CI evidence belongs
+to this follow-up's delivery PR. The user explicitly authorized its merge after CI
+passes. No roadmap goal is completed; live-provider generation remains unverified.
 
-VPS Codex diagnosis and update (2026-10-12, user request): the live Codex 0.159.0
-was installed and signed in, but both recent requests failed with HTTP 400
+Codex Structured Outputs schema (2026-10-12, user request): signed-in Codex 0.159.0
+requests failed with HTTP 400
 `invalid_json_schema` before producing tokens. Drawing coordinates emitted draft-7
 tuple `items` arrays, which Codex's Structured Outputs endpoint rejects. Added a
 shared pure harness adapter used by the Fastify client and native workflow: represent
@@ -126,18 +123,9 @@ Packaged Linux: all 82 browser scenarios pass. Fastify: 81 passed in the full ru
 the remaining scenario's trace-file collision passed on an isolated rerun. Initial
 development CI caught an unchecked fixture-array access in the last added test;
 the fixture was corrected without changing assertions or production behavior.
-Final browser results, hosted platform CI and deployment evidence are recorded in
+Final browser results and hosted platform CI evidence are recorded in
 this task's promotion PR. No live provider generation is claimed. The user explicitly
 authorized this task's PR merge after checks.
-
-The server checkout and live container were updated from `9890f82` to CI-approved
-`d8d5436` after reviewing the changed workflow and updating the operator baseline;
-the frozen dependency image and privileged updater are unchanged. Candidate startup
-passed, the public health endpoint and site return 200, and the updater retained a
-database snapshot, old configuration and previous container. The schema fix follows
-the existing successful-development-CI, main-release-CI and updater health gates;
-final release/deployment evidence belongs to the same promotion PR. No broader
-roadmap goal is marked complete; live-account generation remains unverified.
 
 CI promotion runs (2026-10-12, user request): CI tests each change once, on `development`.
 A pull request from `development` to `main` runs no jobs; branch protection's required checks
@@ -146,23 +134,20 @@ same commit (confirmed on PR #3). At the user's request (they merge within a min
 `development` passing), a `main` push no longer repeats the checks either: a new `tested` job
 finds a passing `development` push run with the same Git tree, and every check step is then
 skipped, leaving install, build, package and publish. Release naming, metadata, update-manifest
-signing and the VPS updater are unchanged, because the builds are still made in the `main` run.
+signing are unchanged, because the builds are still made in the `main` run.
 With no matching run, or if the lookup fails, `main` runs every check as before. The CI policy
 test pins which steps are checks and which build, and a mutation (an ungated Lint step) fails
 it. The lookup script, run locally against the real history, matched PR #3's merge `fd46882` to
 `development` run 38287181221 and fell back for an older direct `main` commit. The first real
 `main` run with the gate is still to be observed. `docs/RELEASES.md` describes the flow, including
-fast-forwarding `development` after each promotion. Changing `.github/` holds VPS deploys until
-a new baseline is approved.
+fast-forwarding `development` after each promotion.
 
 Provider limits in chat and Board Manager polish (2026-10-12, user request): the composer
 shows the host's Claude and Codex subscription limits, read without spending usage, so people
 know when to send requests and which models are still available. See the goal section below.
 The Board Manager's collection row was tidied: collections sit in the chip row beside All
 boards and Unfiled, the collection search is a compact pill shown once collections nest or
-pass six, and **Import collection bundle** is a proper button. The user's Claude and Codex
-logins were synced to the personal server (previous files kept as backups); both CLIs report
-signed in inside the live container.
+pass six, and **Import collection bundle** is a proper button.
 
 macOS Intel CI follow-up (2026-10-12, user request): run 38248499566 failed in
 `TestRunnerCancelsAndTimesOutRealChildProcesses`: the one-second cancellation-test
@@ -293,7 +278,7 @@ scenarios). The full Linux desktop build, packaged database/MCP integration and 
 Linux binary, including zoomed group rotation/undo/reload and guest edit/replay/revocation.
 Speech in the new browser regression uses a deterministic fixture; existing server
 script-authorization tests pass without changing the authorization policy. No paid
-provider calls or live deployment were made. Windows/macOS execution is left to CI;
+provider calls were made. Windows/macOS execution is left to CI;
 real Nginx narration/refresh verification remains open below. Existing jsdom canvas
 and system Fontconfig warnings remain non-failing.
 
@@ -315,92 +300,21 @@ packaged database/MCP integration and all 24 hidden WebView checks pass. All 71
 browser scenarios also pass against the rebuilt Linux binary. Existing jsdom
 canvas and system Fontconfig warnings remain non-failing. No paid model calls or
 dependency upgrades were made.
-Windows/macOS execution is left to CI. The VPS updater deliberately requires
-operator review of changes under `.github/`; this cleanup does not change its
-trusted baseline. No product roadmap goal is completed by this maintenance work.
+Windows/macOS execution is left to CI. No product roadmap goal is completed by this maintenance work.
 
-Server narration scope (2026-10-10): user requested enabling the natural voice and
-investigating an inline-script CSP warning. Add an operator-provisioned, persistent,
-read-only model cache to the live container; candidates keep speech disabled. Reuse
-the existing local Kokoro model and frozen application packages. Opsis HTML contains
-only an external module script; the supplied inline hash has no identified source, so
-keep the existing script policy. Server narration avoids the browser fallback's runtime
-downloads. Verified: six updater tests, lint/typecheck, Rust check/24 tests, native
-check/race tests, 501 unit tests and all 68 browser scenarios pass. The restricted
-non-root/read-only container generated a valid WAV from the existing model with
-networking disabled. Reconfigured the already CI-approved `01b4d43` image with the
-new model mount, retaining a database backup and previous container; public HTTPS
-speech status reports `ready` and a short narration returns valid WAV audio. The
-model mount is read-only and update/certificate timers remain enabled. The main site
-returns 200 and the tools root returns 404. Future code deployments still wait for
-successful CI; the updater/configuration change is committed and CI is running.
-The reported content-length warning is informational. `sandbox eval code:17:34`
-indicates dynamically injected code, but the supplied hash did not match Opsis HTML
-or static payloads inspected in the active Zen extensions. Its owner remains unconfirmed;
-no unidentified inline script was allowlisted. Reload an already-failed page to choose
-the now-ready server voice. No package upgrades or paid provider requests were made.
+Restricted guest accounts (2026-10-10, user request): an operator-configured
+`OPSIS_GUEST_EMAILS` policy makes chosen accounts public-view-only while sign-up stays
+disabled: default-deny API authorization even for owner/invited boards and existing agent
+keys; only current public, non-archived board snapshots are readable. Guests mount a separate
+read-only gallery with no chat, autosave, account settings, or recovery hooks. Desktop/local
+mode is unchanged. Verified: 501 unit tests, typecheck/lint, Rust check/24 tests, native
+check/race tests and all 68 browser scenarios, including the targeted guest scenario.
 
-Shared server CLI / guest scope (2026-10-10): user authorized copying only local Claude
-and Codex login files to the VPS, installing compatible pinned binaries, and a
-public-view-only guest account while sign-up stays disabled. Implemented an
-operator-configured `OPSIS_GUEST_EMAILS` policy: default-deny API authorization even
-for owner/invited boards and existing agent keys; only current public, non-archived
-board snapshots are readable. Guests mount a separate read-only gallery with no
-chat, autosave, account settings, or recovery hooks. Desktop/local mode is unchanged.
-Credentials live outside Git/images/build contexts in a private persistent mount;
-candidate smoke containers receive none. CLI packages are exact-version/integrity
-locked and installed without lifecycle scripts; Claude self-updates are disabled.
-Progress: 501 unit tests, typecheck/lint, Rust check/24 tests, native check/race tests,
-five updater tests and the targeted guest browser scenario pass. Credentials were
-copied privately and both login status checks pass. One authorized live request each
-passed for Claude/Haiku and Codex/gpt-6-luna inside the restricted server container.
-Codex 0.162.1 was rejected by the existing compatibility allowlist
-before a model call; the server pins supported 0.159.0 instead, leaving local tools
-unchanged. All 68 browser scenarios pass across the full run and one isolated rerun
-after a concurrent test-artifact collision. CI run 38035564939 passed all jobs,
-including all four desktop platforms and release publication; `ce72cdb` was deployed
-through the installed updater with a database backup and previous container retained.
-The guest account was created after the server policy became active. Live HTTPS
-checks confirm member CLI discovery, guest public listing, denied writes/provider
-access, closed sign-up, and persistent guest sessions/restrictions across restart.
-Unrelated subdomain routes still return 404 and the main website remains healthy.
-The runtime remains non-root/read-only with all capabilities dropped and no published
-ports. Update and certificate timers remain enabled. No further model calls were made.
-
-VPS deployment scope (2026-10-10): serve only `/opsis/` on
-the personal server's tools subdomain, returning 404 elsewhere; use the existing Docker/Nginx
-host and Cloudflare DNS. Start with an empty server database. Add mount-path
-support and a separately installed updater gated on successful CI for the exact
-main commit. The user prioritizes supply-chain risk: freeze dependency images,
-lockfiles/manifests, CI workflows and deployment recipes; no automatic package
-updates. Routine builds have no network and reuse the frozen dependency image.
-Progress: mount-path support and updater are implemented in an isolated checkout,
-rebased onto the separately delivered drawing work. Cloudflare DNS, tools-only strict
-origin TLS and a Let's Encrypt certificate/renewal timer are configured on the VPS;
-the main website is unchanged. The update timer correctly waits for successful CI.
-Local checks: lint/typecheck, Rust check/24 tests, native check/race tests, 492 unit
-tests and 66 browser scenarios pass before that rebase; 28 relevant tests plus
-lint/typecheck pass after it. Four updater policy tests pass. A real VPS image builds
-with networking disabled and starts as non-root with a read-only root filesystem;
-health and prefixed asset URLs pass. Release download digest/metadata/source checks
-were exercised against a published successful CI release. This caught and fixed
-the deployment recipe's workspace-local Vite executable path. The updater also handles
-successful partial CI reruns and restarts the old service if a backup fails before
-migration. CI run 38032958052 for `0abe7bf` passed every job: 499 unit tests,
-67 web browser scenarios, all four desktop platform jobs, and release publication.
-That exact commit was deployed through the installed updater. The live `/opsis/`
-proxy is enabled; HTTPS HTML/health and secure HttpOnly `/opsis/` cookies pass,
-unrelated routes return 404, unauthenticated account access returns 401, and public
-sign-up returns 403. The requested operator account was created; the board library
-is empty and no local data was copied. Account/session persistence across a real
-container restart passed. Chrome verified the live login screen; the local prefixed
-browser smoke covered login, board creation/edit/save/reload and logout. Update and
-certificate-renewal timers are enabled. Provider CLIs/credentials were subsequently
-configured under the shared-server scope above; speech was subsequently enabled under
-the narration scope above. Cloudflare's
-own `/cdn-cgi/trace` still returns 200 independently
-of Nginx; the 404 boundary applies to application routes, not hostname concealment.
-No OS packages or dependency versions were upgraded.
+Path hosting (2026-10-10, user request): the web app can be built for a mount path
+(`OPSIS_BASE_PATH`, such as `/opsis/`) behind a proxy that strips it; assets, API calls and
+links use the prefix. Verified: lint/typecheck, Rust check/24 tests, native check/race tests, unit tests,
+browser scenarios and a local prefixed browser smoke covering login, board creation/edit/
+save/reload and logout.
 
 Scope update: the user has now authorized #3 board links, #6 collection sharing/
 export and #4 remote server/device sync. Implement and validate in that order.
@@ -763,18 +677,17 @@ account), advice only. Requests are never blocked, retried or switched because o
       reset countdowns, a panel with every window, plan, report age and **Check now**; the model
       picker marks models whose own window is nearly or fully used. Checked when missing or over
       five minutes old, and after each request (Codex) or by reading the recorded report (Claude).
-- [ ] Not yet: verify on the personal server once this reaches `main` (the server only deploys
-      `main`); Kimi, Grok, Antigravity and API connections have no limit report.
+- [ ] Not yet: Kimi, Grok, Antigravity and API connections have no limit report.
 
 Verified 2026-10-12 on Arch Linux: schema tests with the real `/usage` text and the Codex answer
-captured from the personal server (windows, UTC resets across midnight and the new year, other
+captured from a server install (windows, UTC resets across midnight and the new year, other
 zones refused, model windows, refusals, merging, standing); Fastify tests (check arguments,
 `/usage` answers with a model turn ignored, Codex answer by ID, the off switch, one check per
 interval shared by concurrent callers, failure reasons, request reports recorded, members-only
 routes and validation); Node and Go runner tests where a real child exits as its input ends;
 Go tests of both checks through the embedded workflow, merging and a missing CLI. The real
 Fastify checker read this machine's Claude subscription windows without a model call; the
-server's Codex 0.159 answered `account/rateLimits/read` directly (local Codex 0.162.1 is outside
+supported Codex 0.159 answered `account/rateLimits/read` directly (local Codex 0.162.1 is outside
 the accepted versions, so its check correctly reports unsupported). A new browser scenario
 (fixed reports) covers the meter, panel, **Check now**, warning and limited states, the model
 picker note, a missing CLI and an accessibility scan; a second checks the panel on a phone; it
@@ -1501,9 +1414,7 @@ generation), and the executable path an account saves is ignored there.
       WebView smoke test now calls the native bindings (28 checks). Lint, typecheck, Rust
       formatting/Clippy and 24 tests, desktop check and full race suite, 567 unit tests and all
       75 Fastify browser scenarios pass; the rebuilt Linux binary passes packaged integration
-      and all 75 browser scenarios. Live (2026-10-12): after `9890f82` was deployed to the
-      personal server (it now reports `api: 1`), the user connected the desktop app to it and
-      signed in with a real account successfully.
+      and all 75 browser scenarios.
 
 - [ ] Not in this delivery: an audit log with retention, invite links and self-service
       password recovery (operator resets instead).
