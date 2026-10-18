@@ -26,6 +26,9 @@ ROOT = Path('/opt/opsis')
 REPOSITORY = 'Pyp-3/Opsis'
 API = f'https://api.github.com/repos/{REPOSITORY}'
 LOG = logging.getLogger('opsis-update')
+# The service runs as a UID with no host account, so no login on the server owns its data,
+# credentials or models. The image's own `node` user (1000) can collide with a host user.
+SERVICE_UID = 10001
 
 
 def command(*args, capture=False, **kwargs):
@@ -158,7 +161,8 @@ def launch(name, image, data, config):
               if name == 'opsis-server' and config.get('model_dir') else
               ['--env', 'OPSIS_SPEECH=off'])
     command('docker', 'run', '-d', '--name', name, '--restart', 'unless-stopped',
-            '--network', config['network'], '--read-only', '--cap-drop', 'ALL',
+            '--network', config['network'], '--user', f'{SERVICE_UID}:{SERVICE_UID}',
+            '--env', 'HOME=/home/node', '--read-only', '--cap-drop', 'ALL',
             '--security-opt', 'no-new-privileges:true', '--pids-limit', '256',
             '--memory', '2g', '--cpus', '2', '--tmpfs', '/tmp:rw,nosuid,nodev,size=512m',
             '--log-driver', 'json-file', '--log-opt', 'max-size=10m', '--log-opt', 'max-file=5',
@@ -181,7 +185,7 @@ def deploy(config, state, sha, context):
             '--build-arg', f"DEPENDENCIES_IMAGE={config['dependencies_image']}",
             '-f', str(ROOT / 'deploy' / 'Dockerfile.release'), '-t', image, str(context))
     with tempfile.TemporaryDirectory(prefix='opsis-smoke-', dir=ROOT) as temporary:
-        os.chown(temporary, 1000, 1000)
+        os.chown(temporary, SERVICE_UID, SERVICE_UID)
         try:
             launch('opsis-smoke', image, temporary, config)
             if not healthy('opsis-smoke'):
@@ -192,7 +196,7 @@ def deploy(config, state, sha, context):
                 command('docker', 'rm', '-f', 'opsis-smoke')
     data = ROOT / 'data'
     data.mkdir(exist_ok=True, mode=0o700)
-    os.chown(data, 1000, 1000)
+    os.chown(data, SERVICE_UID, SERVICE_UID)
     previous = None
     if container_exists('opsis-server'):
         previous = f"opsis-previous-{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"

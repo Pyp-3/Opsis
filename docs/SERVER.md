@@ -270,8 +270,10 @@ Use this recipe only for Linux x64, as on the VPS.
 The updater's optional `agent_home` points to private persistent storage mounted at
 `/home/node` only for the live container. It contains `.codex/auth.json` and
 `.claude/.credentials.json`, not the operator's whole home/configuration/history. Directories
-are mode 0700, files 0600, owned by container UID 1000. Logins can refresh there across
-container replacements. The optional `guest_emails` array sets `OPSIS_GUEST_EMAILS`.
+are mode 0700, files 0600, owned by UID 10001. Both containers run as that UID, which has no
+host account, so no server login owns the data, credentials or model cache (the image's `node`
+user, UID 1000, would share ownership with the host's first user). Logins can refresh there
+across container replacements. The optional `guest_emails` array sets `OPSIS_GUEST_EMAILS`.
 Never put credentials in Git, build contexts, images or logs. A compromised runtime can
 read its mounted credentials; CI and file permissions do not eliminate that risk. All
 normal member accounts share the operator's provider usage; guests cannot start provider work.

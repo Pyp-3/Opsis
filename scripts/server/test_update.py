@@ -16,6 +16,8 @@ class UpdatePolicyTests(unittest.TestCase):
                 self.assertEqual('type=bind,src=/private/agent-home,dst=/home/node' in args,
                                  name == 'opsis-server')
                 self.assertIn('--read-only', args)
+                self.assertEqual(args[args.index('--user') + 1], '10001:10001')
+                self.assertIn('HOME=/home/node', args)
 
     def test_only_live_service_receives_the_frozen_speech_model_cache(self):
         config = {'network': 'test-network', 'origin': 'https://example.test',
