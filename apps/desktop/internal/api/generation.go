@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -116,7 +117,7 @@ func (s *Server) EnableGeneration(engine *generation.Engine) {
 				}
 			})
 			if err != nil {
-				result = generation.Outcome{Status: 502, Body: json.RawMessage(`{"message":"The agent could not complete the request. Your board is unchanged."}`)}
+				result = generationFailure(ctx)
 			}
 			if r.Context().Err() != nil {
 				return nil
@@ -131,16 +132,32 @@ func (s *Server) EnableGeneration(engine *generation.Engine) {
 	}
 }
 
-// agentDeadline matches the shared agentDeadlineMs: three minutes, or ten when the request
-// runs its agent with full access, which may use tools before it answers.
+func generationFailure(ctx context.Context) generation.Outcome {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return generation.Outcome{Status: 502, Body: json.RawMessage(`{"message":"The agent took too long. Your board is unchanged; try a smaller request or lower reasoning effort."}`)}
+	}
+	return generation.Outcome{Status: 502, Body: json.RawMessage(`{"message":"The agent could not complete the request. Your board is unchanged."}`)}
+}
+
+// agentDeadline mirrors the bounded request budgets in schema's agentDeadlineMs.
 func agentDeadline(body []byte) time.Duration {
 	var request struct {
 		Settings struct {
 			Access string `json:"access"`
+			Effort string `json:"effort"`
 		} `json:"settings"`
 	}
-	if json.Unmarshal(body, &request) == nil && request.Settings.Access == "full" {
+	if json.Unmarshal(body, &request) != nil {
+		return 180 * time.Second
+	}
+	if request.Settings.Access == "full" || request.Settings.Effort == "xhigh" || request.Settings.Effort == "max" {
 		return 600 * time.Second
+	}
+	if request.Settings.Effort == "high" {
+		return 360 * time.Second
+	}
+	if request.Settings.Effort == "medium" {
+		return 240 * time.Second
 	}
 	return 180 * time.Second
 }

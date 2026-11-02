@@ -52,12 +52,22 @@ export const BoardModelSettingsSchema = z
   .strict();
 /** The agents whose CLIs can run with full access and fast mode. */
 export const FULL_ACCESS_AGENTS: readonly ProviderAgent[] = ['claude', 'codex'];
-/**
- * How long one agent request may run: three minutes, or ten with full access, where the agent
- * may use tools, skills and MCP servers before it answers. Both hosts and the CLI use it.
- */
-export function agentDeadlineMs(settings: { access?: string | undefined } | undefined) {
-  return settings?.access === 'full' ? 600_000 : 180_000;
+/** The total request budget includes generation, page reads, repair and response delivery. */
+export function agentDeadlineMs(
+  settings: { access?: string | undefined; effort?: string | undefined } | undefined,
+) {
+  if (settings?.access === 'full' || settings?.effort === 'xhigh' || settings?.effort === 'max')
+    return 600_000;
+  if (settings?.effort === 'high') return 360_000;
+  if (settings?.effort === 'medium') return 240_000;
+  return 180_000;
+}
+
+/** Let the CLI report its own timeout before the enclosing request deadline wins the race. */
+export function agentCompletionTimeoutMs(
+  settings: { access?: string | undefined; effort?: string | undefined } | undefined,
+) {
+  return agentDeadlineMs(settings) - 15_000;
 }
 export type BoardModelSettings = z.infer<typeof BoardModelSettingsSchema>;
 export const DEFAULT_BOARD_MODELS: Record<ProviderAgent, BoardModelSettings> = {

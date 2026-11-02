@@ -17,7 +17,7 @@ import type { HarnessFile, LLMRequest, HarnessConfig } from '../api/src/harness/
 import type { HarnessProgress } from '../api/src/harness/progress';
 import {
   DEFAULT_BOARD_MODELS,
-  agentDeadlineMs,
+  agentCompletionTimeoutMs,
   boardOutputSchema,
   modelSettingsProblem,
   LimitProviderSchema,
@@ -107,7 +107,7 @@ const factory: BoardClientFactory = async (
       if (request.system.length + request.user.length > (settings.maxRequestCharacters ?? 768000))
         throw new HarnessError('harness_request_limit');
       const read = progressReader(provider, schema);
-      const timeoutMs = agentDeadlineMs(settings);
+      const timeoutMs = agentCompletionTimeoutMs(settings);
       const config: HarnessConfig = {
         provider,
         model: settings.model,

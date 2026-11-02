@@ -45,7 +45,9 @@ All APIs accept images and extracted PDF text; scanned PDFs require extraction
 before use. Only reported usage is counted; absent values remain unavailable and
 are never invented as zero. API costs are not inferred from missing provider data.
 
-Requests have a three-minute deadline and a configurable character limit. The
+Requests have a bounded deadline based on reasoning effort: three minutes for low,
+four for medium, six for high, and ten for xhigh or max. Full-access requests also
+have ten minutes. A configurable character limit applies separately. The
 instance permits at most two API completions at a time. No paid requests are made
 by Check configuration: it verifies configuration, not key validity or quota.
 

@@ -78,10 +78,19 @@ export function registerBoardRoutes(
           { ...context, fullAccess, ...(request.user ? { account: request.user.id } : {}) },
           prepareAttachments,
         ),
-      agentDeadlineMs((request.body as { settings?: { access?: string } } | null)?.settings),
+      agentDeadlineMs(
+        (request.body as { settings?: { access?: string; effort?: string } } | null)?.settings,
+      ),
     ),
   );
   app.post('/v1/boards/illustrate', { bodyLimit: 4_000_000 }, (request, reply) =>
-    respond(request, reply, (context) => illustrateBoard(request.body, factory, context)),
+    respond(
+      request,
+      reply,
+      (context) => illustrateBoard(request.body, factory, context),
+      agentDeadlineMs(
+        (request.body as { settings?: { access?: string; effort?: string } } | null)?.settings,
+      ),
+    ),
   );
 }

@@ -71,7 +71,7 @@ export function providerApiClient(
           throw new HarnessError('harness_malformed');
         let completed = false;
         try {
-          for (let poll = 0; response.status === 'in_progress' && poll < 180; poll++) {
+          for (let poll = 0; response.status === 'in_progress' && poll < 600; poll++) {
             await pause(signal);
             response = object(
               await send({ provider, method: 'GET', path: `${path}/${id}`, key: key! }, signal),

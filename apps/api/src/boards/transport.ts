@@ -19,7 +19,7 @@ export type AgentWork = (context: {
 export const FULL_ACCESS_OFF =
   'Full access is turned off on this server. Its operator can allow it with OPSIS_AGENT_FULL_ACCESS=1; until then, switch the agent back to Restricted in Model settings.';
 
-/** Agent calls end when the reader leaves or after three minutes (see `agentDeadlineMs`). */
+/** Agent calls end when the reader leaves or their bounded request budget expires. */
 const AGENT_DEADLINE_MS = 180_000;
 
 /**

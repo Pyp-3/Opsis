@@ -4,6 +4,7 @@ import {
   BoardModelSettingsSchema,
   BOARD_PROVIDERS,
   PROVIDER_LABELS,
+  agentDeadlineMs,
   type ProviderAgent,
   modelSettingsProblem,
   type BoardModelSettings,
@@ -215,10 +216,10 @@ export function ModelSettingsPanel({
           </label>
         )}
         <p>
-          CLI connections and the managed Antigravity API do not expose an output-token cap.
-          Requests stop after three minutes, with at most one invalid-output repair on the same
-          model. A repair is a second attempt; a Claude budget applies separately to each attempt
-          and is enforced by the CLI.
+          CLI connections and the managed Antigravity API do not expose an output-token cap. This
+          profile has a {agentDeadlineMs(value) / 60_000}-minute request limit, including at most
+          one invalid-output repair on the same model. A repair is a second attempt; a Claude budget
+          applies separately to each attempt and is enforced by the CLI.
         </p>
         <button
           type="button"

@@ -16,14 +16,15 @@ import (
 )
 
 type fakeRunner struct {
-	t             *testing.T
-	graph         string
-	attempts      int
-	invalidFirst  bool
-	failure       bool
-	sawAttachment bool
-	expectedImage []byte
-	stagedImage   string
+	t                 *testing.T
+	graph             string
+	attempts          int
+	invalidFirst      bool
+	failure           bool
+	sawAttachment     bool
+	expectedImage     []byte
+	stagedImage       string
+	completionTimeout time.Duration
 }
 
 // Windows discovery only runs .exe files directly.
@@ -53,6 +54,7 @@ func (f *fakeRunner) Run(_ context.Context, request harness.Request, onLine func
 		}
 	}
 	f.attempts++
+	f.completionTimeout = request.Timeout
 	if f.failure {
 		return "", harness.Error("harness_exit")
 	}
@@ -156,6 +158,24 @@ func TestNativeWorkflowDoesNotRetryProcessFailures(t *testing.T) {
 	result := request(t, engine, map[string]any{"prompt": "Explain DNS", "agent": "codex"})
 	if result.Status != 502 || fake.attempts != 1 {
 		t.Fatalf("process failure retried: %d %d", result.Status, fake.attempts)
+	}
+}
+
+func TestNativeXhighRequestPassesItsBudgetToTheCli(t *testing.T) {
+	fake := &fakeRunner{t: t}
+	engine := engineFor(t, fake)
+	fake.graph = string(request(t, engine, map[string]any{"prompt": "email", "agent": "demo"}).Body)
+	file := filepath.Join(t.TempDir(), "codex"+executableSuffix)
+	if err := os.WriteFile(file, []byte("fake"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OPSIS_CODEX_BIN", file)
+	result := request(t, engine, map[string]any{
+		"prompt": "Explain email", "agent": "codex",
+		"settings": map[string]any{"model": "gpt-6-sol", "effort": "xhigh"},
+	})
+	if result.Status != 200 || fake.completionTimeout != 585*time.Second {
+		t.Fatalf("xhigh completion budget: status %d timeout %s: %s", result.Status, fake.completionTimeout, result.Body)
 	}
 }
 

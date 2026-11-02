@@ -16,7 +16,9 @@ export async function withProviderSlot<T>(work: () => Promise<T>): Promise<T> {
 
 /** Fixed provider origins, no redirects, bounded output, and no error-body logging. */
 export const providerHttp: ProviderTransport = async (request, caller) => {
-  const timeout = AbortSignal.timeout(request.path.endsWith(':cancel') ? 5000 : 180000);
+  // The host owns the per-request budget. This transport cap covers its longest allowed turn
+  // while leaving time for the host to return a useful timeout result.
+  const timeout = AbortSignal.timeout(request.path.endsWith(':cancel') ? 5_000 : 585_000);
   const signal = caller ? AbortSignal.any([caller, timeout]) : timeout;
   try {
     const response = await fetch(API_ORIGINS[request.provider] + request.path, {

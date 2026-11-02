@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"io"
@@ -208,16 +209,33 @@ func TestDesktopIsALocalInstance(t *testing.T) {
 	}
 }
 
-func TestFullAccessRequestsGetTheLongerDeadline(t *testing.T) {
+func TestAgentDeadlinesFollowEffortAndAccess(t *testing.T) {
 	for body, want := range map[string]time.Duration{
 		`{"settings":{"access":"full"}}`:       600 * time.Second,
 		`{"settings":{"access":"restricted"}}`: 180 * time.Second,
+		`{"settings":{"effort":"medium"}}`:     240 * time.Second,
+		`{"settings":{"effort":"high"}}`:       360 * time.Second,
+		`{"settings":{"effort":"xhigh"}}`:      600 * time.Second,
+		`{"settings":{"effort":"max"}}`:        600 * time.Second,
+		`{"settings":{"effort":"nonsense"}}`:   180 * time.Second,
 		`{"prompt":"x"}`:                       180 * time.Second,
 		`not json`:                             180 * time.Second,
 	} {
 		if got := agentDeadline([]byte(body)); got != want {
 			t.Errorf("agentDeadline(%s) = %v, want %v", body, got, want)
 		}
+	}
+}
+
+func TestGenerationFailureReportsHostDeadline(t *testing.T) {
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	result := generationFailure(ctx)
+	if result.Status != 502 || !bytes.Contains(result.Body, []byte("took too long")) || bytes.Contains(result.Body, []byte("login")) {
+		t.Fatalf("deadline reported as %d %s", result.Status, result.Body)
+	}
+	if result := generationFailure(context.Background()); bytes.Contains(result.Body, []byte("took too long")) {
+		t.Fatalf("ordinary failure reported as timeout: %s", result.Body)
 	}
 }
 

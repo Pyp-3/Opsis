@@ -4,6 +4,23 @@ Last reviewed: 2026-11-02.
 
 ## Current delivery
 
+Agent request deadline follow-up (2026-11-02, user report): a restricted Codex
+`gpt-6-sol` turn at xhigh effort spent the entire 180-second host window reasoning,
+then the native bridge hid the deadline behind a generic failure. Request budgets
+now follow the selected effort (low 3, medium 4, high 6, xhigh/max 10 minutes),
+with full access retaining its ten-minute limit. The CLI gets 15 seconds less
+than the host so its timeout can be reported before the outer deadline; the
+desktop host also identifies its own deadline if that race still occurs. The
+same policy applies to diagram and illustration routes on both hosts; API
+provider transports and interaction polling no longer impose a hidden
+three-minute cutoff on longer requests. A request still has one bounded total
+budget across page reads and the single repair, and leaving the request cancels
+it. Validation: 26 focused TypeScript tests; lint, typecheck, Rust check/26
+tests, full unit/API/schema suite and 84 Fastify browser scenarios; native
+vet/race tests, packaged build, database/MCP integration, 28 hidden WebView
+checks and 84 packaged browser scenarios. No live provider request was made;
+hosted CI remains to be observed. No roadmap goal is completed.
+
 Codex generation CLI compatibility (2026-11-02, user report): the local signed-in
 Codex CLI is 0.162.1, but the Fastify/native shared harness only accepted 0.156,
 0.157 and 0.159. The no-call agent check returned 400 and generation surfaced a

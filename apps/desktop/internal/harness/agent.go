@@ -201,7 +201,7 @@ type Completion struct {
 	// Session is a chat thread's server-derived key ("account/thread"). The CLI then works
 	// in the thread's stable directory, where it finds its saved session again.
 	Session string `json:"session"`
-	// TimeoutSeconds bounds the run: three minutes by default, at most ten (full access).
+	// TimeoutSeconds bounds the CLI run below the host's effort-based request deadline.
 	TimeoutSeconds int `json:"timeoutSeconds"`
 }
 

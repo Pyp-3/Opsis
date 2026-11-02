@@ -22,7 +22,9 @@ type providerSession struct{ pending map[string]string }
 
 var interactionPath = regexp.MustCompile(`^/v1beta/interactions(?:/[A-Za-z0-9_-]+(?::cancel)?)?$`)
 var interactionID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-var providerHTTPClient = &http.Client{Timeout: 180 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+
+// The request context supplies the effort-based budget; this is a final transport cap.
+var providerHTTPClient = &http.Client{Timeout: 585 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 
 func (s *providerSession) send(ctx context.Context, input providerRequest) (json.RawMessage, error) {
 	origin := ""
@@ -62,6 +64,9 @@ func (s *providerSession) send(ctx context.Context, input providerRequest) (json
 	response, err := providerHTTPClient.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
+			if ctx.Err() == context.DeadlineExceeded {
+				return nil, harness.Error("harness_timeout")
+			}
 			return nil, harness.Error("harness_cancelled")
 		}
 		return nil, harness.Error("provider_failed")
