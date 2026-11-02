@@ -19,7 +19,7 @@ it('keeps supported CLI versions and recorded output contracts explicit without 
     ).toBeTruthy();
     expect(() => parseVersion(provider, '999.0.0')).toThrow();
   }
-  for (const version of ['0.157.0', '0.159.0'])
+  for (const version of ['0.157.0', '0.159.0', '0.162.1'])
     expect(parseVersion('codex', version)).toBe(version);
 });
 it('keeps network hosting gated and returns defensive API headers', async () => {

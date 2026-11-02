@@ -292,6 +292,7 @@ describe('harness configuration', () => {
     ['claude', 'claude 2.1.281', '2.1.281'],
     ['codex', 'codex-cli 0.156.0', '0.156.0'],
     ['codex', 'codex-cli 0.159.3', '0.159.3'],
+    ['codex', 'codex-cli 0.162.1', '0.162.1'],
     ['agy', 'agy 1.3.0', '1.3.0'],
   ] as const)(
     'accepts only the audited %s version family at startup',

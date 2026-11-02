@@ -1,8 +1,22 @@
 # Opsis goals
 
-Last reviewed: 2026-10-13.
+Last reviewed: 2026-11-02.
 
 ## Current delivery
+
+Codex generation CLI compatibility (2026-11-02, user report): the local signed-in
+Codex CLI is 0.162.1, but the Fastify/native shared harness only accepted 0.156,
+0.157 and 0.159. The no-call agent check returned 400 and generation surfaced a
+misleading login/model/usage message before any model request. The 0.162 family
+now passes the version check after verifying its non-interactive flags. The gate
+still rejects other unaudited families, and fake-runner tests cover the version
+probe. The no-call check now returns 200 on the running Fastify and rebuilt Go
+hosts. The no-call subscription check reports Codex usage allowed. Model
+entitlement and a live generation turn remain unverified. Validation: 38 targeted
+harness/generation tests; lint/typecheck; Rust check and 26 tests; all 665
+unit/API/schema tests; 84 Fastify and 84 packaged browser scenarios; native
+vet/race tests; database/MCP integration; isolated hidden WebView smoke. No
+roadmap goal is completed.
 
 CI latency follow-up (2026-10-13, user request): the last passing development run
 38354701379 took 32m33s on macOS Intel versus 17m51s on ARM. Intel spent 5m53s
