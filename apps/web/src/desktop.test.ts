@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { copyText, installDesktopTransport, saveBlob } from './desktop';
+import { copyText, installDesktopTransport, installFullscreenToggle, saveBlob } from './desktop';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -9,6 +9,7 @@ function nativeBridge() {
     CancelRequest: vi.fn(async () => undefined),
     SaveFile: vi.fn(async () => true),
     CopyText: vi.fn(async () => undefined),
+    ToggleFullscreen: vi.fn(async () => undefined),
   };
   vi.stubGlobal('go', { main: { Desktop: native } });
   return native;
@@ -67,5 +68,21 @@ describe('desktop platform boundary', () => {
     );
     await copyText('example');
     expect(native.CopyText).toHaveBeenCalledWith('example');
+  });
+
+  it('toggles native fullscreen on F11 inside the desktop window', () => {
+    const native = nativeBridge();
+    installFullscreenToggle();
+    const event = new KeyboardEvent('keydown', { key: 'F11', cancelable: true });
+    window.dispatchEvent(event);
+    expect(native.ToggleFullscreen).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('leaves F11 to the browser when there is no desktop bridge', () => {
+    installFullscreenToggle();
+    const event = new KeyboardEvent('keydown', { key: 'F11', cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
   });
 });

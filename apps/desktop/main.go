@@ -29,6 +29,7 @@ import (
 	"github.com/Pyp-3/Opsis/apps/desktop/internal/mcpbridge"
 	"github.com/Pyp-3/Opsis/apps/desktop/internal/updater"
 	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/menu"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
@@ -234,6 +235,20 @@ func (d *Desktop) CopyText(text string) error {
 	return runtime.ClipboardSetText(d.ctx, text)
 }
 
+// ToggleFullscreen flips the window between fullscreen and its windowed size.
+// Linux and Windows have no native fullscreen affordance, so the frontend binds
+// F11 to this; macOS keeps its native Window-menu and green-button fullscreen too.
+func (d *Desktop) ToggleFullscreen() {
+	if d.ctx == nil {
+		return
+	}
+	if runtime.WindowIsFullscreen(d.ctx) {
+		runtime.WindowUnfullscreen(d.ctx)
+	} else {
+		runtime.WindowFullscreen(d.ctx)
+	}
+}
+
 // The smoke reporter is inert during ordinary use and cannot access files.
 func (d *Desktop) ReportSmokeProgress(step string) {
 	if d.smoke && len(step) <= 200 {
@@ -428,8 +443,17 @@ func run() error {
 		app.updates = updates
 	}
 	smokeCompleted := make(chan string, 1)
+	// macOS expects a standard menu bar: its Window menu carries the system
+	// "Enter Full Screen" item (⌘⌃F) beside the green-button fullscreen, and the
+	// Edit menu restores copy/paste shortcuts. Other platforms stay chrome-free and
+	// use F11 (see ToggleFullscreen), so they get no menu bar.
+	var appMenu *menu.Menu
+	if goruntime.GOOS == "darwin" {
+		appMenu = menu.NewMenuFromItems(menu.AppMenu(), menu.EditMenu(), menu.WindowMenu())
+	}
 	err = wails.Run(&options.App{
 		Title: "Opsis", Width: 1100, Height: 680, MinWidth: 640, MinHeight: 480,
+		Menu:             appMenu,
 		StartHidden:      app.smoke,
 		BackgroundColour: options.NewRGB(15, 23, 30),
 		AssetServer: &assetserver.Options{

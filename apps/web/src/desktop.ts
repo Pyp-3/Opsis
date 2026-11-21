@@ -4,6 +4,8 @@ type DesktopBridge = {
   CancelRequest(id: string): Promise<void>;
   SaveFile(name: string, base64: string): Promise<boolean>;
   CopyText(text: string): Promise<void>;
+  // Desktop builds that expose the native fullscreen toggle; older hosts may not provide it.
+  ToggleFullscreen?(): Promise<void>;
   // Windows desktop builds only; older or Linux hosts may not provide them.
   CheckForUpdate?(): Promise<UpdateStatus>;
   InstallUpdate?(): Promise<void>;
@@ -126,4 +128,21 @@ export function installDesktopTransport() {
   };
 }
 
+/** The desktop window has no browser chrome, so bind the conventional F11 key to the
+ * native fullscreen toggle. Browser builds have no bridge and keep the browser's own
+ * F11 behavior. Binding once; the handler re-checks the bridge at each keypress. */
+let fullscreenBound = false;
+export function installFullscreenToggle() {
+  if (fullscreenBound || typeof window === 'undefined') return;
+  fullscreenBound = true;
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'F11' || event.repeat) return;
+    const native = bridge();
+    if (!native?.ToggleFullscreen) return;
+    event.preventDefault();
+    void native.ToggleFullscreen.call(native).catch(() => undefined);
+  });
+}
+
 installDesktopTransport();
+installFullscreenToggle();

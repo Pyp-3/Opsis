@@ -1,8 +1,24 @@
 # Opsis goals
 
-Last reviewed: 2026-11-02.
+Last reviewed: 2026-11-21.
 
 ## Current delivery
+
+Desktop fullscreen (2026-11-21, user report): the desktop window had no fullscreen
+support at all, so on the user's screen there was no proper way to go edge-to-edge or
+come back. `Desktop.ToggleFullscreen` now flips the Wails window between fullscreen
+and its windowed size through `runtime.WindowFullscreen`/`WindowUnfullscreen`, and the
+frontend binds the conventional F11 key to it on Linux and Windows (browser builds have
+no bridge and keep the browser's own F11). macOS additionally gets its standard menu bar
+(`AppMenu`, `EditMenu`, `WindowMenu`), whose Window menu carries the system Enter Full
+Screen item (⌘⌃F) beside the green-button native fullscreen, and whose Edit menu restores
+copy/paste shortcuts; other platforms stay chrome-free with no menu bar. Validation on
+Arch Linux: `go build ./...` and `go vet ./...` at the desktop root; desktop:check;
+desktop:test (all internal Go race suites pass); 7 web `desktop.test.ts` tests including
+F11 toggling the native bridge and F11 left to the browser without a bridge; prettier,
+lint and full typecheck. The macOS menu/native fullscreen compiles but was not run on a
+Mac (no local Mac); interactive macOS and Hyprland fullscreen behavior await the rebuilt
+binary / CI. No roadmap goal is completed.
 
 Agent request deadline follow-up (2026-11-02, user report): a restricted Codex
 `gpt-6-sol` turn at xhigh effort spent the entire 180-second host window reasoning,
