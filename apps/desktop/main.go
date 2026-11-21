@@ -453,6 +453,12 @@ func run() error {
 	}
 	err = wails.Run(&options.App{
 		Title: "Opsis", Width: 1100, Height: 680, MinWidth: 640, MinHeight: 480,
+		// Wails caps the Linux window's maximum size to the monitor it opens on, so
+		// moving to a larger display and maximising (for example Niri's Mod+Z) cannot
+		// fill it. A maximum larger than any monitor lifts that cap; GTK still clamps an
+		// actual maximise or fullscreen to the current monitor's work area, and on macOS
+		// and Windows this is effectively unlimited.
+		MaxWidth: 16384, MaxHeight: 16384,
 		Menu:             appMenu,
 		StartHidden:      app.smoke,
 		BackgroundColour: options.NewRGB(15, 23, 30),

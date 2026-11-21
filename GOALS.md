@@ -12,7 +12,21 @@ frontend binds the conventional F11 key to it on Linux and Windows (browser buil
 no bridge and keep the browser's own F11). macOS additionally gets its standard menu bar
 (`AppMenu`, `EditMenu`, `WindowMenu`), whose Window menu carries the system Enter Full
 Screen item (⌘⌃F) beside the green-button native fullscreen, and whose Edit menu restores
-copy/paste shortcuts; other platforms stay chrome-free with no menu bar. Validation on
+copy/paste shortcuts; other platforms stay chrome-free with no menu bar.
+
+Follow-up (2026-11-21, user report with a Niri screenshot): on a second, larger
+monitor the window would not fill the screen even when maximised (Niri `Mod+Z`,
+`maximize-window-to-edges`). Wails caps the Linux window's GDK maximum-size hint to
+the monitor it opens on (`SetMinMaxSize` uses the current monitor when `MaxWidth`/
+`MaxHeight` are 0), so a window created on the 1366×768 laptop could not grow past
+that on the 2560×1440 HDMI output, under-filling both its tile and a maximise. The
+window now sets `MaxWidth`/`MaxHeight` to 16384, larger than any monitor, which lifts
+the cap; GTK still clamps an actual maximise or fullscreen to the current monitor's
+work area, and on macOS/Windows the large maximum is effectively unlimited. F11 true
+fullscreen was already unaffected because Wails recomputes the current monitor before
+fullscreening.
+
+Validation on
 Arch Linux: `go build ./...` and `go vet ./...` at the desktop root; desktop:check;
 desktop:test (all internal Go race suites pass); 7 web `desktop.test.ts` tests including
 F11 toggling the native bridge and F11 left to the browser without a bridge; prettier,
