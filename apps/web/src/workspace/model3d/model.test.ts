@@ -50,3 +50,22 @@ it('picks the front surface regardless of paint order', () => {
     expect(hits[0]).toBe(-1);
   }
 });
+
+import { translateAssembly } from '@opsis/schema';
+import { explode } from './geometry';
+it('moves a named assembly as one edit and keeps its exploded display out of the document', () => {
+  const parts = [
+    { ...box, assembly: 'case' },
+    { ...modelPart('top', 'box', 1), assembly: 'case' },
+    modelPart('loose', 'sphere', 2),
+  ];
+  const moved = translateAssembly({ version: 1, parts }, 'case', [4, 2, -1]);
+  expect(moved.parts.map((p) => p.position)).toEqual([
+    [4, 52, -1],
+    [129, 52, -1],
+    [250, 50, 0],
+  ]);
+  const solids = buildSolids(moved.parts);
+  expect(bounds(explode(solids, 1)).size[0]).toBeGreaterThan(bounds(solids).size[0]);
+  expect(bounds(solids).size[0]).toBeCloseTo(346);
+});

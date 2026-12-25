@@ -89,7 +89,10 @@ function example(prompt: string, { scene, selected }: Edit) {
     return {
       scene: ModelSceneSchema.parse({
         ...scene,
-        parts: [...scene.parts.filter((p) => !parts.some((next) => next.id === p.id)), ...parts],
+        parts: [
+          ...scene.parts.filter((p) => !parts.some((next) => next.id === p.id)),
+          ...parts.map((p) => ({ ...p, assembly: 'Table', material: 'pine' })),
+        ],
       }),
       reply: `Table with four legs, ${height} mm high.`,
     };

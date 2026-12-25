@@ -216,3 +216,21 @@
 .model-assistant form select {
   max-width: 170px;
 }
+.model-bar input[type='range'] {
+  width: 90px;
+  min-height: 20px;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.model-measures {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  line-height: 1.4;
+}
+.model-vector button {
+  grid-column: 1/-1;
+}
+.model-inspector :is(strong, output, legend) {
+  overflow-wrap: anywhere;
+}

@@ -11,7 +11,8 @@ import {
   type ModelScene,
   type Vector3,
 } from '@opsis/schema';
-import { buildSolids } from './geometry';
+import { AssemblyTools, Measurements } from './AssemblyTools';
+import { buildSolids, explode } from './geometry';
 import { ModelAssistant, type ModelAgents } from './ModelAssistant';
 import { ModelViewport } from './ModelViewport';
 import './model.css';
@@ -39,7 +40,9 @@ export function ModelWorkspace({
   const [preview, setPreview] = useState<ModelScene | null>(null);
   const visible = editable && preview ? preview : scene;
   const part = visible.parts.find((p) => p.id === selection);
+  const [spread, setSpread] = useState(0);
   const solids = useMemo(() => buildSolids(visible.parts), [visible]);
+  const display = useMemo(() => explode(solids, spread / 100), [solids, spread]);
   function change(next: ModelScene) {
     if (!editable) return;
     const checked = ModelSceneSchema.safeParse(next);
@@ -90,8 +93,20 @@ export function ModelWorkspace({
           ) : (
             <span>{editable ? 'Preview · changes are unsaved' : 'View only'}</span>
           )}
+          {solids.length > 1 && (
+            <label className="model-row">
+              Explode{' '}
+              <input
+                type="range"
+                value={spread}
+                min="0"
+                max="100"
+                onChange={(e) => setSpread(e.target.valueAsNumber)}
+              />
+            </label>
+          )}
         </div>
-        <ModelViewport solids={solids} selected={part?.id ?? null} select={select} />
+        <ModelViewport solids={display} selected={part?.id ?? null} select={select} />
         {editable && (
           <ModelAssistant
             agents={agents}
@@ -120,6 +135,7 @@ export function ModelWorkspace({
             </button>
           ))}
         </div>
+        {!!solids.length && <Measurements part={part} solids={solids} />}
         {error && <p role="alert">{error}</p>}
         {part && (
           <fieldset key={part.id} disabled={!editable || !!preview}>
@@ -183,13 +199,14 @@ export function ModelWorkspace({
                         }
                         const next: Vector3 = [...part[key]];
                         next[i] = el.valueAsNumber;
-                        update({ ...part, [key]: next });
+                        if (next[i] !== part[key][i]) update({ ...part, [key]: next });
                       }}
                     />
                   </label>
                 ))}
               </div>
             ))}
+            <AssemblyTools part={part} scene={visible} update={update} change={change} />
             {editable && !preview && (
               <button
                 onClick={() =>

@@ -59,3 +59,26 @@ test('model proposals are provisional until accepted, with conversational edits 
   await page.getByRole('tabpanel', { name: 'Model' }).getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await read(page))?.parts[0].position[1]).toBe(735);
 });
+
+test('moves a table assembly, measures its legs and saves material but not the exploded view', async ({
+  page,
+}) => {
+  await start(page);
+  await page.getByLabel('Ask for a 3D model').fill('Build a table');
+  await page.getByRole('button', { name: 'Preview model' }).click();
+  await page.getByRole('button', { name: 'Apply model' }).click();
+  await page.getByRole('button', { name: 'Leg 1' }).click();
+  await page.getByLabel('Measure from Leg 1').selectOption({ label: 'Leg 2' });
+  await expect(page.getByText('Center distance · 550 mm')).toBeVisible();
+  await page.getByLabel('Material', { exact: true }).selectOption('steel');
+  await page.getByLabel('ΔX').fill('50');
+  await page.getByRole('button', { name: 'Move assembly' }).click();
+  await page.getByLabel('Explode', { exact: true }).fill('75');
+  await expect.poll(async () => (await read(page))?.parts[0].position[0]).toBe(50);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Model', exact: true }).click();
+  await expect(page.getByLabel('Explode', { exact: true })).toHaveValue('0');
+  await page.getByRole('button', { name: 'Leg 1' }).click();
+  await expect(page.getByLabel('position X')).toHaveValue('-525');
+  await expect(page.getByLabel('Material', { exact: true })).toHaveValue('steel');
+});

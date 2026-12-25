@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 /** Page-local solids. All lengths in mm, rotations in degrees about X, Y, then Z. */
 export const MAX_MODEL_PARTS = 64;
+// Nominal densities in kg/m³ for design estimates.
+export const MODEL_DENSITIES = { aluminum: 2700, steel: 7850, pine: 500, PLA: 1240, glass: 2500 };
 const coordinate = z.number().finite().min(-100_000).max(100_000);
 const length = coordinate.min(0.01);
 const vector = (value: z.ZodNumber) => z.tuple([value, value, value]);
@@ -14,6 +16,8 @@ export const ModelPartSchema = z
     size: vector(length),
     position: vector(coordinate),
     rotation: vector(coordinate),
+    assembly: z.string().trim().min(1).max(48).optional(),
+    material: z.enum(['aluminum', 'steel', 'pine', 'PLA', 'glass']).optional(),
     color: z.string().regex(/^#[0-9a-f]{6}$/i),
   })
   .strict();
@@ -48,4 +52,15 @@ export function setModelPart(scene: ModelScene, part: ModelPart) {
     ? scene.parts.map((p) => (p.id === part.id ? part : p))
     : [...scene.parts, part];
   return ModelSceneSchema.parse({ ...scene, parts });
+}
+
+export function translateAssembly(scene: ModelScene, assembly: string, delta: Vector3): ModelScene {
+  return {
+    ...scene,
+    parts: scene.parts.map((part) => {
+      if (part.assembly !== assembly) return part;
+      const [x, y, z] = part.position;
+      return { ...part, position: [x + delta[0], y + delta[1], z + delta[2]] };
+    }),
+  };
 }

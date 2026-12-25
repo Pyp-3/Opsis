@@ -86,3 +86,21 @@ export function primitive(part: ModelPart): Triangle[] {
 export function buildSolids(parts: ModelPart[]): Solid[] {
   return parts.map((part) => ({ part, faces: primitive(part) }));
 }
+
+export function mapFaces(faces: Triangle[], transform: (point: V) => V): Triangle[] {
+  return faces.map(([a, b, c]) => [transform(a), transform(b), transform(c)]);
+}
+/** Separation affects the viewport only. Concentric parts fan out around the Y axis. */
+export function explode(solids: Solid[], fraction: number): Solid[] {
+  if (!fraction || solids.length < 2) return solids;
+  const { center, size } = bounds(solids);
+  const radius = Math.hypot(...size) * fraction * 0.45;
+  return solids.map(({ part, faces }, index) => {
+    const fromCenter = subtract(part.position, center);
+    const angle = (index * 2 * Math.PI) / solids.length;
+    const axis: V =
+      Math.hypot(...fromCenter) < 1e-8 ? [Math.cos(angle), 0, Math.sin(angle)] : unit(fromCenter);
+    const offset = scale(axis, radius);
+    return { part, faces: mapFaces(faces, (point) => add(point, offset)) };
+  });
+}
