@@ -1,3 +1,4 @@
+import { stitchedFaces } from './solids';
 import {
   MAX_MESH_FACES,
   ModelSceneSchema,
@@ -147,13 +148,14 @@ export function readCAD(buffer: ArrayBuffer, fileName: string, id: string): Mode
 }
 
 export function writeSTL(solids: Solid[]) {
-  const count = solids.reduce((n, s) => n + s.faces.length, 0);
+  const surfaces = solids.map(stitchedFaces);
+  const count = surfaces.reduce((n, f) => n + f.length, 0);
   const buffer = new ArrayBuffer(84 + 50 * count);
   const data = new DataView(buffer);
   new Uint8Array(buffer).set(new TextEncoder().encode('Opsis | mm | Y up'));
   data.setUint32(80, count, true);
   let offset = 84;
-  for (const { faces } of solids)
+  for (const faces of surfaces)
     for (const face of faces) {
       for (const v of [unit(normal(face)), ...face])
         for (const x of v) {
@@ -182,7 +184,8 @@ export function writeDXF(solids: Solid[]) {
     2,
     'ENTITIES',
   ];
-  solids.forEach(({ faces }, index) => {
+  solids.forEach((solid, index) => {
+    const faces = stitchedFaces(solid);
     for (const [a, b, c] of faces) {
       lines.push(0, '3DFACE', 8, 'PART_' + (index + 1));
       [a, b, c, c].forEach((v, i) => lines.push(10 + i, v[0], 20 + i, v[1], 30 + i, v[2]));

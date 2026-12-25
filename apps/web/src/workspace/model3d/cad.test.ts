@@ -83,3 +83,19 @@ it('writes aligned binary glTF with metre positions, normals and one colored nod
   expect(data.getUint32(20 + length, true)).toBe(48 * 24);
   expect(data.getFloat32(28 + length, true)).toBeCloseTo(0.05);
 });
+
+it('round trips the seam of a through cut and a sphere pole through mesh exchange', () => {
+  const base: ModelPart = { ...box, operation: { kind: 'subtract', tool: 'b' } };
+  const tool: ModelPart = { ...box, id: 'b', size: [20, 200, 20] };
+  for (const body of [buildSolids([base, tool]), buildSolids([modelPart('ball', 'sphere', 0)])]) {
+    for (const mesh of [
+      readCAD(writeSTL(body), 'body.stl', 'mesh'),
+      readCAD(buffer(writeDXF(body)), 'body.dxf', 'mesh'),
+    ]) {
+      expect(properties(buildSolids([mesh])[0]!).volume).toBeCloseTo(
+        properties(body[0]!).volume,
+        0,
+      );
+    }
+  }
+});

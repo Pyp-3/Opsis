@@ -101,3 +101,50 @@ export function buildSolids(parts: ModelPart[]): Solid[] {
       };
     });
 }
+
+/** Cuts can leave a long edge opposite two shorter ones. Weld repeated points,
+ * then split those edges before emitting an indexed or printable surface. */
+export function stitchedFaces({ part, faces }: Solid): Triangle[] {
+  if (!part.operation) return faces;
+  const unique = new Map<string, Vector3>();
+  function weld(v: Vector3) {
+    const key = v.map((x) => Math.round(x / epsilon)).join(',');
+    const prior = unique.get(key);
+    if (prior) return prior;
+    unique.set(key, v);
+    return v;
+  }
+  const welded = faces.map((face) => face.map(weld));
+  const result: Triangle[] = [];
+  const sorted = [...unique.values()].sort((a, b) => a[0] - b[0]);
+  for (const triangle of welded) {
+    const border: Vector3[] = [];
+    for (let i = 0; i < 3; i++) {
+      const a = triangle[i]!,
+        b = triangle[(i + 1) % 3]!,
+        edge = subtract(b, a),
+        length = dot(edge, edge);
+      const middle: { t: number; point: Vector3 }[] = [];
+      const low = Math.min(a[0], b[0]) - epsilon,
+        high = Math.max(a[0], b[0]) + epsilon;
+      for (const point of sorted) {
+        if (point[0] > high) break;
+        if (point === a || point === b || point[0] < low) continue;
+        const t = dot(subtract(point, a), edge) / length;
+        if (t > 0 && t < 1 && Math.hypot(...subtract(add(a, scale(edge, t)), point)) < epsilon)
+          middle.push({ t, point });
+      }
+      border.push(a, ...middle.sort((l, r) => l.t - r.t).map((m) => m.point));
+    }
+    const a = triangle[0]!,
+      b = triangle[1]!,
+      c = triangle[2]!;
+    if (border.length === 3) {
+      result.push([a, b, c]);
+      continue;
+    }
+    const center = scale(add(add(a, b), c), 1 / 3);
+    border.forEach((v, i) => result.push([center, v, border[(i + 1) % border.length]!]));
+  }
+  return result;
+}

@@ -72,6 +72,7 @@ export function primitive(part: ModelPart): Triangle[] {
     }
   } else if (part.shape === 'sphere') {
     const at = (i: number, j: number) => {
+      if (j === 0 || j === 12) return point(0, j === 0 ? 1 : -1, 0);
       const u = ((i % 24) * Math.PI) / 12,
         t = (j * Math.PI) / 12;
       return point(Math.sin(t) * Math.cos(u), Math.cos(t), Math.sin(t) * Math.sin(u));
