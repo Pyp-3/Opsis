@@ -1,0 +1,88 @@
+import type { ModelPart, Vector3 as V } from '@opsis/schema';
+
+export type Triangle = [V, V, V];
+export type Solid = { part: ModelPart; faces: Triangle[] };
+export const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const subtract = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const scale = (v: V, n: number): V => [v[0] * n, v[1] * n, v[2] * n];
+export const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = ([a, b, c]: V, [x, y, z]: V): V => [
+  b * z - c * y,
+  c * x - a * z,
+  a * y - b * x,
+];
+export const normal = ([a, b, c]: Triangle) => cross(subtract(b, a), subtract(c, a));
+export const unit = (v: V): V => scale(v, 1 / (Math.hypot(...v) || 1));
+export const radians = (degrees: number) => (degrees * Math.PI) / 180;
+export function rotate([x, y, z]: V, angles: V): V {
+  const [a, b, c] = angles;
+  const turn = (v: number, w: number, d: number): [number, number] => {
+    const s = Math.sin(radians(d)),
+      t = Math.cos(radians(d));
+    return [v * t - w * s, v * s + w * t];
+  };
+  [y, z] = turn(y, z, a);
+  [z, x] = turn(z, x, b);
+  [x, y] = turn(x, y, c);
+  return [x, y, z];
+}
+export function bounds(solids: Solid[]) {
+  const low: V = [Infinity, Infinity, Infinity],
+    high: V = [-Infinity, -Infinity, -Infinity];
+  for (const solid of solids)
+    for (const face of solid.faces)
+      for (const v of face)
+        for (const i of [0, 1, 2] as const) {
+          low[i] = Math.min(low[i], v[i]);
+          high[i] = Math.max(high[i], v[i]);
+        }
+  if (!Number.isFinite(low[0])) return { center: [0, 0, 0] as V, size: [0, 0, 0] as V };
+  return { center: scale(add(low, high), 0.5), size: subtract(high, low) };
+}
+/** Outward winding supports lighting, signed volume and solid exports. */
+export function primitive(part: ModelPart): Triangle[] {
+  const [w, h, d] = scale(part.size, 0.5);
+  const faces: Triangle[] = [];
+  function point(x: number, y: number, z: number) {
+    return add(part.position, rotate([x * w, y * h, z * d], part.rotation));
+  }
+  function quad(a: V, b: V, c: V, d: V) {
+    faces.push([a, b, c], [a, c, d]);
+  }
+  if (part.shape === 'sphere') {
+    const at = (i: number, j: number) => {
+      const u = ((i % 24) * Math.PI) / 12,
+        t = (j * Math.PI) / 12;
+      return point(Math.sin(t) * Math.cos(u), Math.cos(t), Math.sin(t) * Math.sin(u));
+    };
+    for (let i = 0; i < 24; i++)
+      for (let j = 0; j < 12; j++) {
+        const a = at(i, j),
+          b = at(i + 1, j),
+          c = at(i + 1, j + 1),
+          d = at(i, j + 1);
+        if (j > 0) faces.push([a, b, c]);
+        if (j < 11) faces.push([a, c, d]);
+      }
+  } else {
+    const n = part.shape === 'box' ? 4 : 32;
+    const rim = (i: number, y: number) => {
+      const angle = radians(((i % n) * 360) / n);
+      return part.shape === 'box'
+        ? point(i % 4 < 2 ? 1 : -1, y, i % 4 === 0 || i % 4 === 3 ? -1 : 1)
+        : point(Math.cos(angle), y, Math.sin(angle));
+    };
+    for (let i = 0; i < n; i++) {
+      const a = rim(i, -1),
+        b = rim(i, 1),
+        c = rim(i + 1, 1),
+        d = rim(i + 1, -1);
+      quad(a, b, c, d);
+      faces.push([point(0, 1, 0), c, b], [point(0, -1, 0), a, d]);
+    }
+  }
+  return faces;
+}
+export function buildSolids(parts: ModelPart[]): Solid[] {
+  return parts.map((part) => ({ part, faces: primitive(part) }));
+}

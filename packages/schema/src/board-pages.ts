@@ -26,6 +26,7 @@ export const PAGE_CONTENT_KEYS = [
   'suggestions',
   'narration',
   'info',
+  'model3d',
 ] as const satisfies readonly (keyof BoardPageContent)[];
 
 export type PageSummary = { id: string; title: string; hidden: boolean };

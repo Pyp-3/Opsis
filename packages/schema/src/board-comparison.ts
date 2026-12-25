@@ -70,6 +70,7 @@ function comparePage(
     'suggestions',
   ] as const)
     add(`${prefix}${field}`, before?.[field], after?.[field]);
+  add(`${prefix}3D model`, before?.model3d, after?.model3d);
   add(`${prefix}Info text`, before?.info?.text, after?.info?.text);
   add(`${prefix}Footnotes`, before?.info?.footnotes, after?.info?.footnotes);
   for (const collection of ['nodes', 'edges', 'drawings'] as const) {

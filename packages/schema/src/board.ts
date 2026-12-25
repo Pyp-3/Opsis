@@ -1,3 +1,4 @@
+import { ModelSceneSchema } from './model-scene';
 import { SketchEditsSchema } from './sketch-edits';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
@@ -217,6 +218,7 @@ const BoardDocumentObject = BoardContentSchema.extend({
   drawingScale: DrawingScaleSchema.optional(),
   /** The page's Info: the editor's text and footnotes on its objects; see page-info.ts. */
   info: PageInfoSchema.optional(),
+  model3d: ModelSceneSchema.optional(),
 });
 /**
  * What one page holds. The first page's content is the board's own fields (so a board without
@@ -234,6 +236,7 @@ export const BoardPageContentSchema = BoardDocumentObject.pick({
   suggestions: true,
   narration: true,
   info: true,
+  model3d: true,
 }).strict();
 export type BoardPageContent = z.infer<typeof BoardPageContentSchema>;
 /** Page IDs are random and unguessable: a hidden page's link is its ID. */

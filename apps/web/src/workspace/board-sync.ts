@@ -88,6 +88,12 @@ function mergePage(base: Board, local: Board, remote: Board): Board {
     });
   };
   const board = structuredClone(mergeValue(base, local, remote)) as Board;
+  if (board.model3d && local.model3d && remote.model3d)
+    board.model3d.parts = mergeItems(
+      base.model3d?.parts ?? [],
+      local.model3d.parts,
+      remote.model3d.parts,
+    );
   board.nodes = withoutBrokenProcesses(mergeItems(base.nodes, local.nodes, remote.nodes));
   const ids = new Set(board.nodes.map((node) => node.id));
   if (board.groups)

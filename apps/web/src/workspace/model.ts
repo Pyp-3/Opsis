@@ -248,6 +248,7 @@ export async function layoutBoard(
     ...(previous?.drawingLayers ? { drawingLayers: previous.drawingLayers } : {}),
     ...(previous?.drawingScale ? { drawingScale: previous.drawingScale } : {}),
     // The page's Info is the editor's own writing; agents never see or change it.
+    ...(previous?.model3d ? { model3d: previous.model3d } : {}),
     ...(previous?.info ? { info: previous.info } : {}),
   });
   if (preservePositions === 'pinned') return BoardDocumentSchema.parse(settleAgentSketch(document));
@@ -287,6 +288,7 @@ export function withoutIllustrations(board: BoardDocument): BoardDocument {
   delete rest.drawings;
   delete rest.drawingLayers;
   delete rest.info;
+  delete rest.model3d;
   const sketch = sketchForAgent(board);
   if (sketch?.length) rest.drawings = sketch;
   return {

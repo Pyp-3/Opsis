@@ -1,8 +1,8 @@
-import { BookOpen, MessagesSquare, Workflow } from 'lucide-react';
+import { Box, BookOpen, MessagesSquare, Workflow } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 
-export type CanvasTab = 'canvas' | 'chat' | 'info';
-const TABS: readonly CanvasTab[] = ['canvas', 'chat', 'info'];
+export type CanvasTab = 'canvas' | 'chat' | 'info' | 'model';
+const TABS: readonly CanvasTab[] = ['canvas', 'chat', 'info', 'model'];
 
 /**
  * The board's Canvas / Chat / Info switch, kept in the header so no row is taken from the
@@ -85,6 +85,18 @@ export function WorkspaceTabs({
       >
         <BookOpen size={15} aria-hidden />
         <span className="tab-label">Info</span>
+      </button>
+      <button
+        id="model-tab"
+        role="tab"
+        aria-selected={tab === 'model'}
+        tabIndex={tab === 'model' ? 0 : -1}
+        aria-controls="model-panel"
+        onClick={() => onSelect('model')}
+        title="Build a 3D model"
+      >
+        <Box size={15} aria-hidden />
+        <span className="tab-label">Model</span>
       </button>
     </div>
   );

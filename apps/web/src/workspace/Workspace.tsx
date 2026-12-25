@@ -102,6 +102,9 @@ import { NextSteps, RETURN_PATHS } from './NextSteps';
 import { BoardsPage } from './BoardsPage';
 import { SearchPage } from './SearchPage';
 import { HomePage } from './HomePage';
+const ModelWorkspace = lazy(() =>
+  import('./model3d/ModelWorkspace').then((module) => ({ default: module.ModelWorkspace })),
+);
 const AccountPage = lazy(() =>
   import('./AccountPage').then((module) => ({ default: module.AccountPage })),
 );
@@ -122,7 +125,8 @@ import { useProviderUsage, type ProviderAgent } from './provider-usage';
 import { isLimitProvider, useProviderLimits } from './useProviderLimits';
 
 const EXPLAIN_KEY = 'opsis:explain';
-const hasContent = (board: BoardDocument) => board.nodes.length > 0 || !!board.drawings?.length;
+const hasContent = (board: BoardDocument) =>
+  board.nodes.length > 0 || !!board.drawings?.length || !!board.model3d?.parts.length;
 const nodeTypes = { concept: IconNode };
 const edgeTypes = { routed: RoutedConnection };
 
@@ -296,10 +300,7 @@ function BoardWorkspace({
   };
   // A board with only drawings is a sketch in progress, not an empty canvas; nor is a new page
   // of a board that has others.
-  const showWelcome =
-    (!board || (board.nodes.length === 0 && !board.drawings?.length)) &&
-    !pages.document?.pages &&
-    !drawing.active;
+  const showWelcome = (!board || !hasContent(board)) && !pages.document?.pages && !drawing.active;
   const [showIcons, setShowIcons] = useState(false);
   const [railOpen, setRailOpen] = useState(() => window.innerWidth > 760);
   // Whether clicking a concept icon opens its explanation. Off = drawing only.
@@ -1397,6 +1398,25 @@ function BoardWorkspace({
                   chatComposer
                 )}
               </BoardChat>
+            )}
+          </div>
+          <div
+            id="model-panel"
+            role="tabpanel"
+            aria-labelledby="model-tab"
+            hidden={canvasTab !== 'model'}
+          >
+            {canvasTab === 'model' && (
+              <Suspense fallback={<p role="status">Opening model…</p>}>
+                <ModelWorkspace
+                  key={`${library.activeId}:${pageId}`}
+                  board={board}
+                  editable={!busy && !playerOpen}
+                  commit={commit}
+                  undo={!busy && history.past.length ? () => undo() : null}
+                  redo={!busy && history.future.length ? () => undo(true) : null}
+                />
+              </Suspense>
             )}
           </div>
           <div

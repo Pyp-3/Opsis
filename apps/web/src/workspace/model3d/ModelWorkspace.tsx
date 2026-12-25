@@ -1,0 +1,190 @@
+import { useMemo, useState } from 'react';
+import { Box, Cylinder, Orbit, Trash2 } from 'lucide-react';
+import {
+  createEmptyBoard,
+  MAX_MODEL_PARTS,
+  ModelSceneSchema,
+  modelPart,
+  setModelPart,
+  type BoardDocument,
+  type ModelPart,
+  type ModelScene,
+  type Vector3,
+} from '@opsis/schema';
+import { buildSolids } from './geometry';
+import { ModelViewport } from './ModelViewport';
+import './model.css';
+
+const empty: ModelScene = { version: 1, parts: [] };
+export function ModelWorkspace({
+  board,
+  editable,
+  commit,
+  undo,
+  redo,
+}: {
+  board: BoardDocument | null;
+  editable: boolean;
+  commit: (next: BoardDocument) => void;
+  undo: (() => void) | null;
+  redo: (() => void) | null;
+}) {
+  const scene = board?.model3d ?? empty;
+  const [selection, select] = useState<string | null>(scene.parts[0]?.id ?? null);
+  const part = scene.parts.find((p) => p.id === selection);
+  const [error, setError] = useState('');
+  const solids = useMemo(() => buildSolids(scene.parts), [scene]);
+  function change(next: ModelScene) {
+    if (!editable) return;
+    const checked = ModelSceneSchema.safeParse(next);
+    if (!checked.success) {
+      setError(checked.error.issues[0]?.message ?? 'Invalid part.');
+      return;
+    }
+    setError('');
+    commit({ ...(board ?? createEmptyBoard('3D model', 'demo')), model3d: checked.data });
+  }
+  function update(next: ModelPart) {
+    try {
+      change(setModelPart(scene, next));
+      select(next.id);
+    } catch {
+      setError('Check the part name and measurements. Lengths must be 0.01 to 100,000 mm.');
+    }
+  }
+  return (
+    <div className="model-workspace">
+      <div className="model-main">
+        <div className="model-bar">
+          {editable ? (
+            <>
+              {(
+                [
+                  ['box', Box],
+                  ['cylinder', Cylinder],
+                  ['sphere', Orbit],
+                ] as const
+              ).map(([name, Icon]) => (
+                <button
+                  key={name}
+                  disabled={scene.parts.length >= MAX_MODEL_PARTS}
+                  onClick={() => update(modelPart(crypto.randomUUID(), name, scene.parts.length))}
+                >
+                  <Icon size={16} />
+                  Add {name}
+                </button>
+              ))}
+              <button disabled={!undo} onClick={() => undo?.()}>
+                Undo
+              </button>
+              <button disabled={!redo} onClick={() => redo?.()}>
+                Redo
+              </button>
+            </>
+          ) : (
+            <span>View only</span>
+          )}
+        </div>
+        <ModelViewport solids={solids} selected={part?.id ?? null} select={select} />
+      </div>
+      <aside className="model-inspector" aria-label="Model properties">
+        <h2>
+          Parts{' '}
+          <small>
+            {scene.parts.length} / {MAX_MODEL_PARTS}
+          </small>
+        </h2>
+        <div className="model-parts">
+          {scene.parts.map((p) => (
+            <button key={p.id} aria-pressed={p.id === part?.id} onClick={() => select(p.id)}>
+              <span style={{ background: p.color }} />
+              {p.name}
+            </button>
+          ))}
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {part && (
+          <fieldset key={part.id} disabled={!editable}>
+            <legend>Part properties</legend>
+            <label>
+              Name
+              <input
+                key={part.name}
+                maxLength={64}
+                defaultValue={part.name}
+                onBlur={(e) => {
+                  const name = e.currentTarget.value.trim();
+                  if (name && name !== part.name) update({ ...part, name });
+                  else e.currentTarget.value = part.name;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
+                }}
+              />
+            </label>
+            <label>
+              Color
+              <input
+                type="color"
+                defaultValue={part.color}
+                key={part.color}
+                onBlur={(e) => update({ ...part, color: e.currentTarget.value })}
+              />
+            </label>
+            {(['size', 'position', 'rotation'] as const).map((key) => (
+              <div key={key} className="model-vector">
+                <strong>
+                  {
+                    {
+                      size: 'Dimensions · mm',
+                      position: 'Center · mm',
+                      rotation: 'Rotation · degrees',
+                    }[key]
+                  }
+                </strong>
+                {([0, 1, 2] as const).map((i) => (
+                  <label key={i}>
+                    {'XYZ'[i]}
+                    <input
+                      type="number"
+                      aria-label={`${key} ${'XYZ'[i]}`}
+                      key={part[key][i]}
+                      step="any"
+                      min={key === 'size' ? 0.01 : -100000}
+                      max={100000}
+                      defaultValue={part[key][i]}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur();
+                      }}
+                      onBlur={(e) => {
+                        const el = e.currentTarget;
+                        if (!el.validity.valid || !Number.isFinite(el.valueAsNumber)) {
+                          el.value = String(part[key][i]);
+                          setError('Enter a valid measurement.');
+                          return;
+                        }
+                        const next: Vector3 = [...part[key]];
+                        next[i] = el.valueAsNumber;
+                        update({ ...part, [key]: next });
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+            ))}
+            {editable && (
+              <button
+                onClick={() =>
+                  change({ ...scene, parts: scene.parts.filter((p) => p.id !== part.id) })
+                }
+              >
+                <Trash2 size={14} />
+                Delete part
+              </button>
+            )}
+          </fieldset>
+        )}
+      </aside>
+    </div>
+  );
+}
