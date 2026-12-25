@@ -172,6 +172,32 @@
       'native WebView group collapsed and persisted',
     );
     assert(grouped.snapshot.board.nodes.length >= 4, 'collapsed group retained original concepts');
+    document.querySelector('#model-tab').click();
+    await until(() => document.querySelector('.model-bar button'), 'The 3D workspace did not open');
+    [...document.querySelectorAll('.model-bar button')]
+      .find((button) => button.textContent.trim() === 'Add box')
+      .click();
+    await until(() => {
+      const viewport = document.querySelector('.model-viewport canvas');
+      if (!viewport?.width || !viewport.height) return false;
+      return (
+        viewport
+          .getContext('2d')
+          .getImageData(Math.floor(viewport.width / 2), Math.floor(viewport.height / 2), 1, 1)
+          .data[3] === 255
+      );
+    }, 'The model did not draw an opaque solid');
+    assert(true, 'native WebView rendered a 3D solid');
+    await until(
+      () => document.querySelector('.save-status')?.textContent.includes('Saved'),
+      'The 3D model did not finish saving',
+    );
+    const model = await (await fetch('/v1/boards/' + boards[0].id)).json();
+    assert(
+      model.snapshot.board.model3d?.parts[0]?.shape === 'box' &&
+        model.snapshot.board.groups?.[0]?.collapsed,
+      'native SQLite retained the model and diagram together',
+    );
     history.pushState({}, '', '/settings');
     window.dispatchEvent(new Event('popstate'));
     await until(() => document.querySelector('.agent-settings'), 'Model settings did not render');
