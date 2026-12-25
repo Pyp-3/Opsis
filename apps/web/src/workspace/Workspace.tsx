@@ -1,3 +1,4 @@
+import { useBoardFavorites } from './BoardFavorites';
 import { RecoveryReview } from './RecoveryReview';
 import { needsRecoveryReview, type RecoveryEntry } from './board-recovery';
 import { CanvasTools, CanvasWelcome } from './CanvasTools';
@@ -165,6 +166,7 @@ function BoardWorkspace({
   const [chatSending, setChatSending] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
   const illustrator = useIllustrator(boardRef, setBoard, usageBoardRef);
+  const favorites = useBoardFavorites();
   const library = useBoardLibrary(
     initial,
     snapshot,
@@ -838,6 +840,7 @@ function BoardWorkspace({
             />
           ) : page === 'boards' ? (
             <BoardsPage
+              favorites={favorites}
               library={library}
               onCreated={() => navigate('/canvas')}
               onOpen={async (id) => {
@@ -865,6 +868,7 @@ function BoardWorkspace({
             />
           ) : (
             <HomePage
+              favorites={favorites}
               board={board}
               busy={working}
               library={library}

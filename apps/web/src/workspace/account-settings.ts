@@ -2,6 +2,7 @@ import { apiFetch as fetch } from '../app-url';
 import {
   ACCOUNT_SETTING_KEYS,
   ACCOUNT_SETTING_SCHEMAS,
+  MAX_FAVORITE_BOARDS,
   UsageRecordSchema,
   type AccountSettingKey,
   type UsageRecord,
@@ -23,7 +24,7 @@ const LEGACY_USAGE_KEY = 'opsis:reported-usage:v1';
 /** Set once this browser's earlier settings have been copied into an account. */
 const IMPORTED_KEY = 'opsis:account-settings-imported:v1';
 
-const values = new Map<AccountSettingKey, unknown>();
+let values = new Map<AccountSettingKey, unknown>();
 let usage: UsageRecord[] = [];
 let loaded = false;
 
@@ -76,7 +77,7 @@ export async function loadAccountSettings() {
   if (!settingsResponse.ok || !usageResponse.ok)
     throw new Error('Could not load your account settings.');
   const body = z.object({ values: z.record(z.unknown()) }).parse(await settingsResponse.json());
-  values.clear();
+  values = new Map();
   for (const key of ACCOUNT_SETTING_KEYS) {
     const parsed = ACCOUNT_SETTING_SCHEMAS[key].safeParse(body.values[key]);
     if (parsed.success) values.set(key, parsed.data);
@@ -105,7 +106,7 @@ export async function loadAccountSettings() {
 
 /** Forgets the loaded account, e.g. on sign-out. */
 export function resetAccountSettings() {
-  values.clear();
+  values = new Map();
   usage = [];
   loaded = false;
 }
@@ -133,6 +134,25 @@ export async function saveAccountSetting<K extends AccountSettingKey>(
   }
   values.set(key, parsed);
   await put(key, parsed);
+}
+
+/** Apply the requested star to the latest list, including changes made in other tabs. */
+export async function setBoardFavorite(id: string, starred: boolean) {
+  const key = 'favorite-boards';
+  const account = values;
+  if (!loaded) throw new Error('Account settings have not loaded.');
+  const response = await fetch('/v1/account/settings');
+  if (!response.ok) throw new Error('Could not read favorites.');
+  const body = z.object({ values: z.record(z.unknown()) }).parse(await response.json());
+  // A session change while the GET was pending invalidates this write.
+  if (account !== values) throw new Error('Account changed.');
+  const current = ACCOUNT_SETTING_SCHEMAS[key].parse(body.values[key] ?? []);
+  const others = current.filter((item) => item !== id);
+  if (starred && others.length >= MAX_FAVORITE_BOARDS) return current;
+  const next = ACCOUNT_SETTING_SCHEMAS[key].parse(starred ? [id, ...others] : others);
+  await put(key, next);
+  account.set(key, next);
+  return next;
 }
 
 export function accountUsage(): UsageRecord[] {

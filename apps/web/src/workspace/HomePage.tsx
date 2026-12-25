@@ -1,3 +1,5 @@
+import type { BoardFavorites } from './BoardFavorites';
+import { useSharedBoards } from './BoardSharing';
 import { appUrl } from '../app-url';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -9,6 +11,7 @@ import {
   FolderOpen,
   Globe,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import {
   DNS_DEMO,
@@ -42,6 +45,7 @@ const QUESTIONS = [
 
 /** The front door: ask a question, pick up where you left off, or open an example. */
 export function HomePage({
+  favorites,
   board,
   busy,
   library,
@@ -51,6 +55,7 @@ export function HomePage({
 }: {
   board: BoardDocument | null;
   busy: boolean;
+  favorites: BoardFavorites;
   library: ReturnType<typeof useBoardLibrary>;
   onStart: (question: string) => void;
   onOpen: (id: string) => void;
@@ -64,12 +69,21 @@ export function HomePage({
     let live = true;
     // Friends' public boards are a bonus here; the page works without them.
     fetchPublicBoards()
-      .then((list) => live && setShared(list.slice(0, 6)))
+      .then((list) => live && setShared(list))
       .catch(() => undefined);
     return () => {
       live = false;
     };
   }, []);
+  const { boards: invited } = useSharedBoards(favorites.ids.length > 0);
+  // Resolve titles from this account's current listings. A stored ID never grants access.
+  const listed = new Map(
+    [...shared, ...invited, ...library.entries.filter((entry) => !entry.archived)].map(
+      (entry) => [entry.id, entry] as const,
+    ),
+  );
+  const starred = favorites.ids.flatMap((id) => listed.get(id) ?? []);
+  const [showAll, setShowAll] = useState(false);
   const { collections } = useBoardCollections(library.refresh);
   const [recentFrom, setRecentFrom] = useState<string | null>(null);
   const others = library.entries.filter(
@@ -176,6 +190,39 @@ export function HomePage({
         </section>
       )}
 
+      {starred.length > 0 && (
+        <section className="home-section" aria-labelledby="home-favorites">
+          <div className="home-section-head">
+            <h2 id="home-favorites" className="home-section-title">
+              <Star size={14} fill="currentColor" aria-hidden /> Favorite boards
+            </h2>
+            {starred.length > 6 && (
+              <button
+                type="button"
+                className="boards-select"
+                aria-expanded={showAll}
+                onClick={() => setShowAll(!showAll)}
+              >
+                {showAll ? 'Show fewer' : `Show all ${starred.length}`}
+              </button>
+            )}
+          </div>
+          <ul className="home-cards">
+            {(showAll ? starred : starred.slice(0, 6)).map((entry) => (
+              <li key={entry.id}>
+                <button disabled={busy} onClick={() => onOpen(entry.id)}>
+                  <strong>{entry.title}</strong>
+                  <small>
+                    {'ownerName' in entry ? `By ${entry.ownerName} · ` : ''}
+                    {updatedLabel(entry.updatedAt)}
+                  </small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {recent.length > 0 && (
         <section className="home-section" aria-labelledby="home-recent">
           <div className="home-section-head">
@@ -262,7 +309,7 @@ export function HomePage({
           </div>
           <nav aria-label="Public boards">
             <ul className="home-cards">
-              {shared.map((entry) => (
+              {shared.slice(0, 6).map((entry) => (
                 <li key={entry.id}>
                   <button
                     disabled={busy}

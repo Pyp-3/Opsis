@@ -1,5 +1,6 @@
 import { apiFetch as fetch } from '../app-url';
 import { useEffect, useState } from 'react';
+import { FavoriteButton, type BoardFavorites } from './BoardFavorites';
 import { ChevronDown, Users } from 'lucide-react';
 export function BoardSharing({ id, owner }: { id: string; owner: boolean }) {
   const [editors, setEditors] = useState<{ email: string; name: string }[]>([]);
@@ -101,10 +102,13 @@ export function BoardSharing({ id, owner }: { id: string; owner: boolean }) {
   );
 }
 
-export function SharedBoards({ onOpen }: { onOpen: (id: string) => Promise<void> }) {
-  const [boards, setBoards] = useState<{ id: string; title: string; ownerName: string }[]>([]);
+export function useSharedBoards(enabled: boolean) {
+  const [boards, setBoards] = useState<
+    { id: string; title: string; ownerName: string; updatedAt: number }[]
+  >([]);
   const [error, setError] = useState('');
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     void fetch('/v1/boards/shared', { signal: controller.signal })
       .then(async (response) => {
@@ -116,7 +120,18 @@ export function SharedBoards({ onOpen }: { onOpen: (id: string) => Promise<void>
         if (!controller.signal.aborted) setError(e.message);
       });
     return () => controller.abort();
-  }, []);
+  }, [enabled]);
+  return { boards, error };
+}
+
+export function SharedBoards({
+  onOpen,
+  favorites,
+}: {
+  onOpen: (id: string) => Promise<void>;
+  favorites: BoardFavorites;
+}) {
+  const { boards, error } = useSharedBoards(true);
   return (
     <section aria-label="Shared with you">
       <h2>Shared with you</h2>
@@ -125,6 +140,7 @@ export function SharedBoards({ onOpen }: { onOpen: (id: string) => Promise<void>
       <ul>
         {boards.map((board) => (
           <li key={board.id}>
+            <FavoriteButton favorites={favorites} board={board} />
             <button onClick={() => void onOpen(board.id)}>
               {board.title} · {board.ownerName}
             </button>

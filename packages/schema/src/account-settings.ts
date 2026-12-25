@@ -43,7 +43,13 @@ export const AppearanceSettingSchema = z
   .strict();
 export type AppearanceSetting = z.infer<typeof AppearanceSettingSchema>;
 
+export const MAX_FAVORITE_BOARDS = 100;
+
 export const ACCOUNT_SETTING_SCHEMAS = {
+  'favorite-boards': z
+    .array(z.string().uuid())
+    .max(MAX_FAVORITE_BOARDS)
+    .refine((ids) => new Set(ids).size === ids.length, 'Duplicate favorite board.'),
   appearance: AppearanceSettingSchema,
   /** Explicit alternative settings; never an instruction to retry automatically. */
   'model-fallbacks': z

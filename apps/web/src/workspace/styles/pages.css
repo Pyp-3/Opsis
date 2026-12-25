@@ -2440,3 +2440,24 @@
   color: var(--danger);
   background: var(--danger-soft);
 }
+
+.board-favorite {
+  width: 34px;
+  height: 34px;
+  color: var(--ink-3);
+}
+.board-cards .board-favorite {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+}
+.board-favorite:hover:not(:disabled),
+.board-favorite[aria-pressed='true'],
+.boards-select[aria-pressed='true'] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.home-cards strong {
+  overflow-wrap: anywhere;
+}

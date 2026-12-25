@@ -134,7 +134,11 @@ test('owner invites an editor, sees edits sync and revokes access without exposi
       page.getByRole('button', { name: 'Revoke editing for Invited editor' }),
     ).toBeVisible();
     await editor.goto('/boards');
-    await editor.getByRole('region', { name: 'Shared with you' }).getByRole('button').click();
+    const invited = editor.getByRole('region', { name: 'Shared with you' });
+    const star = invited.getByRole('button', { name: 'Favorite An email’s journey' });
+    await star.click();
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await invited.getByRole('button', { name: /^An email’s journey · Test reader$/ }).click();
     await expect(editor.locator('[data-id="sender"]')).toBeVisible();
     await editor.locator('[data-id="sender"]').click();
     await editor.getByLabel('Personal notes').fill('Editor note');

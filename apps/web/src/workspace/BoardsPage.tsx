@@ -1,4 +1,5 @@
 import { apiFetch as fetch } from '../app-url';
+import { FavoriteButton, type BoardFavorites } from './BoardFavorites';
 import { SharedBoards } from './BoardSharing';
 import { CollectionActions } from './CollectionActions';
 import { BoardComparison } from './BoardComparison';
@@ -22,6 +23,7 @@ import {
   FolderInput,
   Tag,
   ListChecks,
+  Star,
 } from 'lucide-react';
 import type { useBoardLibrary } from './useBoardLibrary';
 import { TemplatesPanel } from './TemplatesPanel';
@@ -88,15 +90,18 @@ export function updatedLabel(updatedAt: number, now = Date.now()) {
 
 /** The saved-board library as its own page: create, open, search, rename and delete. */
 export function BoardsPage({
+  favorites,
   library,
   onOpen,
   onCreated,
 }: {
+  favorites: BoardFavorites;
   library: ReturnType<typeof useBoardLibrary>;
   onOpen: (id: string) => Promise<void>;
   onCreated: () => void;
 }) {
   const { refresh } = library;
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<'recent' | 'name'>('recent');
   const [title, setTitle] = useState('');
@@ -162,6 +167,7 @@ export function BoardsPage({
   );
   const historyEntry = library.entries.find((entry) => entry.id === historyId);
   const entries = visibleEntries
+    .filter((entry) => tab !== 'mine' || !onlyFavorites || favorites.ids.includes(entry.id))
     .filter((entry) => matches(entry.title) || matches(collectionName(entry.collectionId) ?? ''))
     .sort((a, b) => (sort === 'name' ? a.title.localeCompare(b.title) : b.updatedAt - a.updatedAt));
   const {
@@ -187,7 +193,12 @@ export function BoardsPage({
           start fresh. Make a board public to share it with friends.
         </p>
       </div>
-      <SharedBoards onOpen={onOpen} />
+      {favorites.error && (
+        <p className="workspace-error" role="alert">
+          {favorites.error}
+        </p>
+      )}
+      <SharedBoards onOpen={onOpen} favorites={favorites} />
       <BoardComparison entries={library.entries} />
       <div className="boards-tabs" role="tablist" aria-label="Boards">
         <span className="boards-tabs-thumb" data-tab={tab} aria-hidden />
@@ -241,6 +252,7 @@ export function BoardsPage({
           <ul className="board-cards">
             {sharedEntries.map((entry) => (
               <li key={entry.id}>
+                <FavoriteButton favorites={favorites} board={entry} />
                 <button
                   className="board-card-open"
                   disabled={library.switching}
@@ -336,6 +348,17 @@ export function BoardsPage({
                 placeholder="Search by name"
               />
             </label>
+            {tab === 'mine' && (
+              <button
+                type="button"
+                className="boards-select"
+                aria-pressed={onlyFavorites}
+                onClick={() => setOnlyFavorites(!onlyFavorites)}
+              >
+                <Star size={14} fill={onlyFavorites ? 'currentColor' : 'none'} aria-hidden />{' '}
+                Favorites only
+              </button>
+            )}
             {allTags.length > 0 && (
               <label className="boards-sort">
                 Tag
@@ -503,6 +526,7 @@ export function BoardsPage({
                     </form>
                   ) : (
                     <>
+                      {!canSelect && <FavoriteButton favorites={favorites} board={entry} />}
                       <button
                         className="board-card-open"
                         disabled={library.switching}
@@ -712,7 +736,13 @@ export function BoardsPage({
                         : 'No saved boards yet. Create your first board above.'}
             </p>
           ) : (
-            !entries.length && <p className="boards-empty">No boards match “{query}”.</p>
+            !entries.length && (
+              <p className="boards-empty">
+                {tab === 'mine' && onlyFavorites
+                  ? 'No favorites match these filters.'
+                  : `No boards match “${query}”.`}
+              </p>
+            )
           )}
         </>
       )}

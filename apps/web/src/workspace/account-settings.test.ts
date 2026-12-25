@@ -7,6 +7,7 @@ import {
   loadAccountSettings,
   resetAccountSettings,
   saveAccountSetting,
+  setBoardFavorite,
 } from './account-settings';
 
 type Call = { url: string; method: string; body?: unknown };
@@ -131,4 +132,39 @@ describe('account settings', () => {
       saveAccountSetting('model-preferences', { codex: { model: 'gpt-6-luna', effort: 'low' } }),
     ).rejects.toThrow('Could not save this setting to your account.');
   });
+});
+
+it('preserves stars added since sign-in and ignores a late read after an account change', async () => {
+  const first = crypto.randomUUID();
+  const other = crypto.randomUUID();
+  serve({});
+  await loadAccountSettings();
+  const calls = serve({ 'favorite-boards': [other] });
+  expect(await setBoardFavorite(first, true)).toEqual([first, other]);
+  expect(calls.at(-1)?.body).toEqual({ value: [first, other] });
+  const pending = setBoardFavorite(other, false);
+  resetAccountSettings();
+  await expect(pending).rejects.toThrow('Account changed');
+  expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
+  expect(accountSetting('favorite-boards')).toBeUndefined();
+});
+
+it('keeps the previous favorites on a rejected save and bounds the list', async () => {
+  const id = crypto.randomUUID();
+  serve({ 'favorite-boards': [id] });
+  await loadAccountSettings();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'PUT'
+        ? new Response(null, { status: 503 })
+        : Response.json({ values: { 'favorite-boards': [id] } }),
+    ),
+  );
+  await expect(setBoardFavorite(id, false)).rejects.toThrow('Could not save');
+  expect(accountSetting('favorite-boards')).toEqual([id]);
+  const full = Array.from({ length: 100 }, () => crypto.randomUUID());
+  const calls = serve({ 'favorite-boards': full });
+  expect(await setBoardFavorite(id, true)).toEqual(full);
+  expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(0);
 });
