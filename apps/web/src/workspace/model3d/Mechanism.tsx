@@ -1,0 +1,191 @@
+import { useState, useEffect, useMemo } from 'react';
+import type { ModelPart } from '@opsis/schema';
+import { displacement, motionBounds, pose, type Joint } from './motion';
+import { ModelViewport } from './ModelViewport';
+import type { Solid } from './geometry';
+
+export function JointEditor({
+  part,
+  update,
+}: {
+  part: ModelPart;
+  update: (part: ModelPart) => void;
+}) {
+  const j = part.joint;
+  const [kind, choose] = useState<Joint['kind']>(j?.kind ?? 'hinge');
+  const turning = kind === 'hinge' || kind === 'motor';
+  return (
+    <details open={!!j}>
+      <summary>Motion joint</summary>
+      <form
+        className="model-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const axis = data.get('axis');
+          const value = (key: string) => Number(data.get(key));
+          update({
+            ...part,
+            joint: {
+              kind,
+              axis: axis === 'X' || axis === 'Y' ? axis : 'Z',
+              pivot: [value('X'), value('Y'), value('Z')],
+              travel: value('travel'),
+              period: value('period'),
+            },
+          });
+        }}
+      >
+        <label>
+          Joint type
+          <select value={kind} onChange={(e) => choose(e.target.value as Joint['kind'])}>
+            <option value="hinge">Hinge</option>
+            <option value="slider">Slider</option>
+            <option value="motor">Rotary motor</option>
+            <option value="spring">Damped spring</option>
+          </select>
+        </label>
+        <label>
+          World axis
+          <select name="axis" defaultValue={j?.axis ?? 'Z'}>
+            {['X', 'Y', 'Z'].map((axis) => (
+              <option key={axis}>{axis}</option>
+            ))}
+          </select>
+        </label>
+        {turning && (
+          <div className="model-vector">
+            <strong>Pivot offset · mm</strong>
+            {['X', 'Y', 'Z'].map((axis, i) => (
+              <label key={axis}>
+                {axis}
+                <input
+                  name={axis}
+                  type="number"
+                  step="any"
+                  required
+                  min={-100000}
+                  max={100000}
+                  defaultValue={j?.pivot[i] ?? 0}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+        {kind !== 'motor' && (
+          <label>
+            Travel · {turning ? 'degrees' : 'mm'}
+            <input
+              type="number"
+              name="travel"
+              step="any"
+              required
+              min={-100000}
+              max={100000}
+              defaultValue={j?.travel ?? 90}
+            />
+          </label>
+        )}
+        <label>
+          {kind === 'spring' ? 'Natural period' : 'Cycle'} · seconds
+          <input
+            name="period"
+            type="number"
+            step="any"
+            required
+            min={0.2}
+            max={60}
+            defaultValue={j?.period ?? 2}
+          />
+        </label>
+        <button>Set joint</button>
+        {j && (
+          <button type="button" onClick={() => update({ ...part, joint: undefined })}>
+            Remove joint
+          </button>
+        )}
+      </form>
+    </details>
+  );
+}
+
+export function Mechanism({
+  solids,
+  selected,
+  select,
+}: {
+  solids: Solid[];
+  selected: string | null;
+  select: (id: string | null) => void;
+}) {
+  const [playing, play] = useState(false);
+  const [seconds, seek] = useState(0);
+  const movers = solids.filter((s) => s.part.joint);
+  const moving = movers.find((s) => s.part.id === selected) ?? movers[0];
+  const duration = Math.max(
+    0,
+    ...movers.map(({ part }) => part.joint!.period * (part.joint!.kind === 'spring' ? 5 : 1)),
+  );
+  const t = duration ? Math.min(seconds, duration) : 0;
+  const frame = useMemo(() => motionBounds(solids), [solids]);
+  const display = useMemo(() => pose(solids, t), [solids, t]);
+  useEffect(() => {
+    if (!playing || !duration) return;
+    let last = performance.now();
+    let id: number;
+    const tick = (now: number) => {
+      const elapsed = now - last;
+      if (elapsed >= 1000 / 30) {
+        seek((time) => (time + elapsed / 1000) % duration);
+        last = now;
+      }
+      id = requestAnimationFrame(tick);
+    };
+    const hide = () => {
+      if (document.hidden) play(false);
+    };
+    document.addEventListener('visibilitychange', hide);
+    id = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(id);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [playing, duration]);
+  const joint = moving?.part.joint;
+  const reading = joint && displacement(joint, t);
+  const unit = joint?.kind === 'slider' || joint?.kind === 'spring' ? 'mm' : '°';
+  return (
+    <>
+      <ModelViewport solids={display} selected={selected} select={select} frame={frame} />
+      {joint && reading && (
+        <div className="model-row model-playback">
+          <button onClick={() => play(!playing)}>{playing ? 'Pause motion' : 'Play motion'}</button>
+          <button
+            onClick={() => {
+              play(false);
+              seek(0);
+            }}
+          >
+            Reset motion
+          </button>
+          <input
+            aria-label="Simulation time"
+            type="range"
+            min={0}
+            max={duration}
+            step={0.001}
+            value={t}
+            onChange={(e) => {
+              play(false);
+              seek(e.target.valueAsNumber);
+            }}
+          />
+          <span>
+            {t.toFixed(2)} s · {moving.part.name} · {reading.position.toFixed(1)} {unit} ·{' '}
+            {reading.velocity.toFixed(1)} {unit}/s
+          </span>
+        </div>
+      )}
+    </>
+  );
+}

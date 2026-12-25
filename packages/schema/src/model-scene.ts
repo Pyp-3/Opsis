@@ -31,6 +31,16 @@ export const ModelPartSchema = z
     id: PartIdSchema,
     name: z.string().trim().min(1).max(64),
     shape: z.enum(['box', 'cylinder', 'sphere', 'extrusion']),
+    joint: z
+      .object({
+        kind: z.enum(['hinge', 'slider', 'motor', 'spring']),
+        axis,
+        pivot: vector(coordinate),
+        travel: coordinate,
+        period: z.number().finite().min(0.2).max(60),
+      })
+      .strict()
+      .optional(),
     profile: ProfileSchema.optional(),
     operation: z
       .object({ kind: z.enum(['subtract', 'intersect']), tool: PartIdSchema })
@@ -63,7 +73,7 @@ export const ModelSceneSchema = z
         ctx.addIssue({ code: 'custom', message: 'Only extrusions require a profile.' });
       if (part.operation) {
         const tool = parts.find((p) => p.id === part.operation?.tool);
-        if (!tool || tool === part || tool.operation || tools.has(tool.id))
+        if (!tool || tool === part || tool.joint || tool.operation || tools.has(tool.id))
           ctx.addIssue({ code: 'custom', message: 'Choose a distinct, unused tool for each cut.' });
         tools.add(part.operation.tool);
       }

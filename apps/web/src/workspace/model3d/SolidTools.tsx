@@ -17,6 +17,7 @@ export function SolidTools({
     (p) =>
       p.id !== part.id &&
       !p.operation &&
+      !p.joint &&
       !parts.some((base) => base.id !== part.id && base.operation?.tool === p.id),
   );
   return (

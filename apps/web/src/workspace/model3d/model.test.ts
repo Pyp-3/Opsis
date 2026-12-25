@@ -130,3 +130,22 @@ it('extrudes a convex sketch, rejects crossing corners and retains the linked si
     }).success,
   ).toBe(false);
 });
+
+import { displacement, pose, motionBounds, type Joint } from './motion';
+it('simulates reversible strokes, eccentric rotation and spring settling on a fixed time axis', () => {
+  const joint: Joint = { kind: 'hinge', axis: 'Z', period: 2, pivot: [50, 0, 0], travel: 90 };
+  const solids = buildSolids([{ ...box, joint }]);
+  expect(bounds(pose(solids, 1)).center[0]).toBeCloseTo(50);
+  expect(bounds(pose(solids, 1)).center[1]).toBeCloseTo(0);
+  expect(bounds(pose(solids, 2))).toEqual(bounds(solids));
+  expect(motionBounds(solids).center[0]).toBeCloseTo(50);
+  expect(displacement({ ...joint, kind: 'motor' }, 0.5).position).toBe(90);
+  expect(displacement({ ...joint, kind: 'slider' }, 0.5).velocity).toBeCloseTo(45 * Math.PI);
+  expect(
+    bounds(pose(buildSolids([{ ...box, joint: { ...joint, kind: 'slider' } }]), 1)).center[2],
+  ).toBe(90);
+  const spring: Joint = { ...joint, kind: 'spring' };
+  expect(displacement(spring, 0).position).toBe(0);
+  expect(displacement(spring, 1).position).toBeGreaterThan(90);
+  expect(displacement(spring, 10).position).toBeCloseTo(90, 0);
+});

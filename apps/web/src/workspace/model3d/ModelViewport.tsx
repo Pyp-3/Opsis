@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Focus, Plus, Minus } from 'lucide-react';
-import type { Solid } from './geometry';
+import type { Solid, bounds } from './geometry';
 import { homeView, renderModel } from './project';
 
 export function ModelViewport({
   solids,
+  frame,
   selected,
   select,
 }: {
   solids: Solid[];
+  frame: ReturnType<typeof bounds>;
   selected: string | null;
   select: (id: string | null) => void;
 }) {
@@ -30,14 +32,22 @@ export function ModelViewport({
       element.width = Math.max(1, Math.round(w * ratio));
       element.height = Math.max(1, Math.round(h * ratio));
       const image = context.createImageData(element.width, element.height);
-      hit.current = renderModel(solids, view, image, selected);
+      hit.current = renderModel(solids, view, image, selected, frame);
       context.putImageData(image, 0, 0);
     }
     paint();
-    const observer = new ResizeObserver(paint);
+    let w0 = element.clientWidth,
+      h0 = element.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth !== w0 || element.clientHeight !== h0) {
+        w0 = element.clientWidth;
+        h0 = element.clientHeight;
+        paint();
+      }
+    });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [solids, selected, view]);
+  }, [solids, selected, view, frame]);
   return (
     <div className="model-viewport">
       <canvas

@@ -5,8 +5,14 @@ export const homeView = { yaw: 32, pitch: 26, zoom: 1, x: 0, y: 0 };
 export type Camera = typeof homeView;
 
 /** Orthographic millimetre space. Larger Z in the camera basis is nearer the reader. */
-export function projection(solids: Solid[], camera: Camera, width: number, height: number) {
-  const { size, center } = bounds(solids);
+export function projection(
+  solids: Solid[],
+  camera: Camera,
+  width: number,
+  height: number,
+  frame = bounds(solids),
+) {
+  const { size, center } = frame;
   const yaw = radians(camera.yaw),
     pitch = radians(camera.pitch);
   const right: V = [Math.cos(yaw), 0, -Math.sin(yaw)];
@@ -36,9 +42,10 @@ export function renderModel(
   camera: Camera,
   image: ImageData,
   selected: string | null,
+  frame = bounds(solids),
 ) {
   const { width, height, data } = image;
-  const { project, forward, up, right } = projection(solids, camera, width, height);
+  const { project, forward, up, right } = projection(solids, camera, width, height, frame);
   const depth = new Float32Array(width * height).fill(-Infinity);
   const hit = new Int16Array(width * height).fill(-1);
   for (const [index, solid] of solids.entries()) {

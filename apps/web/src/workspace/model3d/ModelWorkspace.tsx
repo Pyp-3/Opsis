@@ -18,7 +18,7 @@ import {
 import { AssemblyTools, Measurements } from './AssemblyTools';
 import { explode } from './geometry';
 import { ModelAssistant, type ModelAgents } from './ModelAssistant';
-import { ModelViewport } from './ModelViewport';
+import { Mechanism, JointEditor } from './Mechanism';
 import './model.css';
 
 const empty: ModelScene = { version: 1, parts: [] };
@@ -112,7 +112,12 @@ export function ModelWorkspace({
             </label>
           )}
         </div>
-        <ModelViewport solids={display} selected={part?.id ?? null} select={select} />
+        <Mechanism
+          key={String(solids.some((s) => s.part.joint))}
+          solids={display}
+          selected={part?.id ?? null}
+          select={select}
+        />
         {editable && (
           <ModelAssistant
             agents={agents}
@@ -217,6 +222,9 @@ export function ModelWorkspace({
               </div>
             ))}
             <SolidTools part={part} parts={visible.parts} update={update} />
+            {!visible.parts.some((p) => p.operation?.tool === part.id) && (
+              <JointEditor key={JSON.stringify(part.joint)} part={part} update={update} />
+            )}
             <AssemblyTools part={part} scene={visible} update={update} change={change} />
             {editable && !preview && (
               <button onClick={() => change(removeModelPart(scene, part.id))}>

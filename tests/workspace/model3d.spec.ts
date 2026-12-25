@@ -109,3 +109,24 @@ test('edits an extrusion and keeps its parametric cut editable across reload', a
   await expect(panel.getByLabel('size X')).toHaveValue('100');
   await expect(panel.getByLabel('XY profile')).toHaveValue('0,0 1,0 1,1 0,1');
 });
+
+test('scrubs and plays a saved slider without changing its rest pose', async ({ page }) => {
+  await start(page);
+  const panel = page.getByRole('tabpanel', { name: 'Model' });
+  await panel.getByText('Add box').click();
+  await panel.getByText('Motion joint').click();
+  await panel.getByRole('combobox', { name: 'Joint type' }).selectOption('slider');
+  await panel.getByRole('button', { name: 'Set joint' }).click();
+  const time = panel.getByLabel('Simulation time');
+  await time.fill('1');
+  await expect(panel.getByText(/1.00 s · Box 1 · 90.0 mm/)).toBeVisible();
+  await panel.getByText('Play motion').click();
+  await expect(time).not.toHaveValue('1');
+  await panel.getByText('Pause motion').click();
+  await expect.poll(async () => (await read(page))?.parts[0].joint?.kind).toBe('slider');
+  expect((await read(page)).parts[0].position).toEqual([0, 50, 0]);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Model', exact: true }).click();
+  await expect(time).toHaveValue('0');
+  await expect(panel.getByText('Play motion')).toBeVisible();
+});

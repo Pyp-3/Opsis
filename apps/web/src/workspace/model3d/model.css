@@ -244,3 +244,13 @@
   cursor: pointer;
   padding-block: 4px;
 }
+.model-playback {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.model-playback input[type='range'] {
+  flex: 1 1 90px;
+  accent-color: var(--accent);
+}
