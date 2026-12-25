@@ -74,7 +74,6 @@ export function useBoardLibrary(
   }, []);
   useEffect(() => {
     // Async network completion synchronizes the library with its external store.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh().catch((e: Error) => setError(e.message));
   }, [refresh]);
 
