@@ -49,7 +49,24 @@ export function primitive(part: ModelPart): Triangle[] {
   function quad(a: V, b: V, c: V, d: V) {
     faces.push([a, b, c], [a, c, d]);
   }
-  if (part.shape === 'sphere') {
+  if (part.profile) {
+    const xs = part.profile.map(([x]) => x),
+      ys = part.profile.map(([, y]) => y);
+    function fraction(v: number, range: number[]) {
+      const min = Math.min(...range);
+      return (2 * (v - min)) / (Math.max(...range) - min) - 1;
+    }
+    const rim = (z: number) =>
+      part.profile!.map(([x, y]) => point(fraction(x, xs), fraction(y, ys), z));
+    const front = rim(1),
+      back = rim(-1);
+    for (let i = 0; i < front.length; i++) {
+      const next = (i + 1) % front.length;
+      quad(back[i]!, back[next]!, front[next]!, front[i]!);
+      if (i > 0 && next !== 0)
+        faces.push([front[0]!, front[i]!, front[next]!], [back[0]!, back[next]!, back[i]!]);
+    }
+  } else if (part.shape === 'sphere') {
     const at = (i: number, j: number) => {
       const u = ((i % 24) * Math.PI) / 12,
         t = (j * Math.PI) / 12;
@@ -83,10 +100,6 @@ export function primitive(part: ModelPart): Triangle[] {
   }
   return faces;
 }
-export function buildSolids(parts: ModelPart[]): Solid[] {
-  return parts.map((part) => ({ part, faces: primitive(part) }));
-}
-
 export function mapFaces(faces: Triangle[], transform: (point: V) => V): Triangle[] {
   return faces.map(([a, b, c]) => [transform(a), transform(b), transform(c)]);
 }

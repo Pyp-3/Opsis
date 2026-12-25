@@ -84,7 +84,7 @@ export function AssemblyTools({
   );
 }
 
-export function Measurements({ part, solids }: { part?: ModelPart; solids: Solid[] }) {
+export function Measurements({ part, solids }: { part: ModelPart | undefined; solids: Solid[] }) {
   const [reference, setReference] = useState('');
   const other = solids.find((s) => s.part.id === reference && s.part !== part)?.part;
   const extent = bounds(solids)

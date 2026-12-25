@@ -1,10 +1,14 @@
+import { buildSolids } from './solids';
 import { useMemo, useState } from 'react';
-import { Box, Cylinder, Orbit, Trash2 } from 'lucide-react';
+import { SolidTools } from './SolidTools';
+import { Pentagon, Box, Cylinder, Orbit, Trash2 } from 'lucide-react';
 import {
   createEmptyBoard,
   MAX_MODEL_PARTS,
   ModelSceneSchema,
   modelPart,
+  removeModelPart,
+  resolvedSize,
   setModelPart,
   type BoardDocument,
   type ModelPart,
@@ -12,7 +16,7 @@ import {
   type Vector3,
 } from '@opsis/schema';
 import { AssemblyTools, Measurements } from './AssemblyTools';
-import { buildSolids, explode } from './geometry';
+import { explode } from './geometry';
 import { ModelAssistant, type ModelAgents } from './ModelAssistant';
 import { ModelViewport } from './ModelViewport';
 import './model.css';
@@ -40,6 +44,7 @@ export function ModelWorkspace({
   const [preview, setPreview] = useState<ModelScene | null>(null);
   const visible = editable && preview ? preview : scene;
   const part = visible.parts.find((p) => p.id === selection);
+  const size = part && resolvedSize(part, visible.parts);
   const [spread, setSpread] = useState(0);
   const solids = useMemo(() => buildSolids(visible.parts), [visible]);
   const display = useMemo(() => explode(solids, spread / 100), [solids, spread]);
@@ -72,6 +77,7 @@ export function ModelWorkspace({
                   ['box', Box],
                   ['cylinder', Cylinder],
                   ['sphere', Orbit],
+                  ['extrusion', Pentagon],
                 ] as const
               ).map(([name, Icon]) => (
                 <button
@@ -136,6 +142,9 @@ export function ModelWorkspace({
           ))}
         </div>
         {!!solids.length && <Measurements part={part} solids={solids} />}
+        {solids.some((s) => !s.faces.length) && (
+          <p role="status">Empty result. Move the tool or release it.</p>
+        )}
         {error && <p role="alert">{error}</p>}
         {part && (
           <fieldset key={part.id} disabled={!editable || !!preview}>
@@ -182,11 +191,12 @@ export function ModelWorkspace({
                     <input
                       type="number"
                       aria-label={`${key} ${'XYZ'[i]}`}
-                      key={part[key][i]}
+                      disabled={key === 'size' && part.link?.axis === 'XYZ'[i]}
+                      key={key === 'size' ? size?.[i] : part[key][i]}
                       step="any"
                       min={key === 'size' ? 0.01 : -100000}
                       max={100000}
-                      defaultValue={part[key][i]}
+                      defaultValue={key === 'size' ? size?.[i] : part[key][i]}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') e.currentTarget.blur();
                       }}
@@ -206,13 +216,10 @@ export function ModelWorkspace({
                 ))}
               </div>
             ))}
+            <SolidTools part={part} parts={visible.parts} update={update} />
             <AssemblyTools part={part} scene={visible} update={update} change={change} />
             {editable && !preview && (
-              <button
-                onClick={() =>
-                  change({ ...scene, parts: scene.parts.filter((p) => p.id !== part.id) })
-                }
-              >
+              <button onClick={() => change(removeModelPart(scene, part.id))}>
                 <Trash2 size={14} />
                 Delete part
               </button>

@@ -70,7 +70,7 @@ test('moves a table assembly, measures its legs and saves material but not the e
   await page.getByRole('button', { name: 'Leg 1' }).click();
   await page.getByLabel('Measure from Leg 1').selectOption({ label: 'Leg 2' });
   await expect(page.getByText('Center distance · 550 mm')).toBeVisible();
-  await page.getByLabel('Material', { exact: true }).selectOption('steel');
+  await page.getByRole('combobox', { name: 'Material', exact: true }).selectOption('steel');
   await page.getByLabel('ΔX').fill('50');
   await page.getByRole('button', { name: 'Move assembly' }).click();
   await page.getByLabel('Explode', { exact: true }).fill('75');
@@ -80,5 +80,32 @@ test('moves a table assembly, measures its legs and saves material but not the e
   await expect(page.getByLabel('Explode', { exact: true })).toHaveValue('0');
   await page.getByRole('button', { name: 'Leg 1' }).click();
   await expect(page.getByLabel('position X')).toHaveValue('-525');
-  await expect(page.getByLabel('Material', { exact: true })).toHaveValue('steel');
+  await expect(page.getByRole('combobox', { name: 'Material', exact: true })).toHaveValue('steel');
+});
+
+test('edits an extrusion and keeps its parametric cut editable across reload', async ({ page }) => {
+  await start(page);
+  const panel = page.getByRole('tabpanel', { name: 'Model' });
+  await panel.getByText('Add box').click();
+  await panel.getByText('Add extrusion').click();
+  await panel.getByLabel('XY profile').fill('0,0 1,0 1,1 0,1');
+  await panel.getByText('Apply profile').click();
+  await panel.getByLabel('position X').fill('40');
+  await panel.getByLabel('position X').press('Enter');
+  await panel.getByText('Linked dimension').click();
+  await panel.getByLabel('Scale factor').fill('0.5');
+  await panel.getByText('Link dimension', { exact: true }).click();
+  await expect(panel.getByLabel('size X')).toHaveValue('50');
+  await panel.getByText('Box 1', { exact: true }).first().click();
+  await panel.getByText('Solid operation').click();
+  await panel.getByText('Apply operation').click();
+  await expect.poll(async () => (await read(page))?.parts[0].operation?.kind).toBe('subtract');
+  await page.reload();
+  await page.getByRole('tab', { name: 'Model', exact: true }).click();
+  await expect(panel.getByText('Release tool')).toBeVisible();
+  await panel.getByLabel('size X').fill('200');
+  await panel.getByLabel('size X').press('Enter');
+  await panel.getByRole('button', { name: 'Extrusion 2' }).click();
+  await expect(panel.getByLabel('size X')).toHaveValue('100');
+  await expect(panel.getByLabel('XY profile')).toHaveValue('0,0 1,0 1,1 0,1');
 });

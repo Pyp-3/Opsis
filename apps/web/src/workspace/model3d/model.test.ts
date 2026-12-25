@@ -1,3 +1,4 @@
+import { buildSolids } from './solids';
 import { it, expect } from 'vitest';
 import {
   BoardDocumentSchema,
@@ -9,7 +10,7 @@ import {
   ModelSceneSchema,
   modelPart,
 } from '@opsis/schema';
-import { bounds, buildSolids, dot, normal, primitive, subtract } from './geometry';
+import { bounds, dot, normal, primitive, subtract } from './geometry';
 import { homeView, renderModel } from './project';
 import { withoutIllustrations } from '../model';
 
@@ -68,4 +69,64 @@ it('moves a named assembly as one edit and keeps its exploded display out of the
   const solids = buildSolids(moved.parts);
   expect(bounds(explode(solids, 1)).size[0]).toBeGreaterThan(bounds(solids).size[0]);
   expect(bounds(solids).size[0]).toBeCloseTo(346);
+});
+
+import { removeModelPart, resolvedSize, type ModelPart } from '@opsis/schema';
+
+it('evaluates cuts including shared faces, through holes and rotated tools with outward normals', () => {
+  const volume = (parts: ModelPart[]) =>
+    buildSolids(parts)[0]!.faces.reduce((sum, face) => sum + dot(normal(face), face[0]) / 6, 0);
+  const tool = modelPart('tool', 'box', 0);
+  const drilled: ModelPart = { ...box, operation: { kind: 'subtract', tool: 'tool' } };
+  const common: ModelPart = { ...box, operation: { kind: 'intersect', tool: 'tool' } };
+  expect(volume([drilled, tool])).toBeCloseTo(0);
+  expect(volume([common, tool])).toBeCloseTo(1000000);
+  for (const offset of [10, 50, 100, 110]) {
+    const moved: ModelPart = { ...tool, position: [offset, 50, 0] };
+    expect(volume([drilled, moved])).toBeCloseTo(Math.min(100, offset) * 10000);
+    expect(volume([common, moved])).toBeCloseTo(Math.max(0, 100 - offset) * 10000);
+  }
+  expect(volume([drilled, { ...tool, size: [20, 200, 20], rotation: [0, 45, 0] }])).toBeCloseTo(
+    960000,
+  );
+  expect(volume([drilled, { ...tool, shape: 'cylinder', size: [40, 200, 40] }])).toBeCloseTo(
+    1000000 - 16 * 40000 * Math.sin(Math.PI / 16),
+  );
+  expect(ModelSceneSchema.safeParse({ version: 1, parts: [drilled] }).success).toBe(false);
+});
+
+it('extrudes a convex sketch, rejects crossing corners and retains the linked size on driver removal', () => {
+  const part: ModelPart = {
+    ...modelPart('wedge', 'extrusion', 1),
+    link: { axis: 'Z', source: box.id, ratio: 2 },
+  };
+  const parts = [part, box];
+  expect(resolvedSize(part, parts)).toEqual([100, 100, 200]);
+  expect(
+    buildSolids(parts)[0]!.faces.reduce((sum, f) => sum + dot(normal(f), f[0]) / 6, 0),
+  ).toBeCloseTo(1000000);
+  expect(removeModelPart({ version: 1, parts }, box.id).parts[0]?.size[2]).toBe(200);
+  expect(
+    ModelSceneSchema.safeParse({
+      version: 1,
+      parts: [
+        box,
+        {
+          ...part,
+          profile: [
+            [0, 0],
+            [1, 1],
+            [0, 1],
+            [1, 0],
+          ],
+        },
+      ],
+    }).success,
+  ).toBe(false);
+  expect(
+    ModelSceneSchema.safeParse({
+      version: 1,
+      parts: [{ ...box, link: { axis: 'X', source: 'wedge', ratio: 1 } }, part],
+    }).success,
+  ).toBe(false);
 });

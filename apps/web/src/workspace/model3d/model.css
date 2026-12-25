@@ -234,3 +234,13 @@
 .model-inspector :is(strong, output, legend) {
   overflow-wrap: anywhere;
 }
+.model-stack {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.model-inspector summary {
+  font-weight: 600;
+  cursor: pointer;
+  padding-block: 4px;
+}
