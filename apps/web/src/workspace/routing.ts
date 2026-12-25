@@ -130,7 +130,12 @@ type Footprint = Rect & { id: string };
  * so several arrows on one side stay distinct, and the exit just outside the footprint.
  * Bottom ports turn below the icon (above the title) because the title sits underneath.
  */
-function stub(box: Footprint, port: BoardPort, slot: number, count: number): Point[] {
+function stub(
+  box: Footprint,
+  port: BoardPort,
+  slot: number,
+  count: number,
+): [anchor: Point, turn: Point, exit: Point] {
   const offset = PORT_OFFSETS[port];
   const anchor = { x: box.x + offset.x, y: box.y + offset.y };
   const spread = (slot - (count - 1) / 2) * Math.min(12, 40 / Math.max(1, count - 1));
@@ -470,10 +475,10 @@ function nudge(
         b = points[i + 1]!;
       const vertical = a.x === b.x;
       // A segment touching a stub exit may only slide along that stub's direction.
-      const stubBefore = i === from ? [points[i - 1]!, a] : null;
-      const stubAfter = i + 1 === to ? [b, points[i + 2]!] : null;
-      const perpendicular = (s: Point[] | null) =>
-        !s || (vertical ? s[0]!.y === s[1]!.y : s[0]!.x === s[1]!.x);
+      const stubBefore: [Point, Point] | null = i === from ? [points[i - 1]!, a] : null;
+      const stubAfter: [Point, Point] | null = i + 1 === to ? [b, points[i + 2]!] : null;
+      const perpendicular = (s: [Point, Point] | null) =>
+        !s || (vertical ? s[0].y === s[1].y : s[0].x === s[1].x);
       if (!perpendicular(stubBefore) || !perpendicular(stubAfter)) continue;
       const prev = points[i - 1]!,
         next = points[i + 2]!;
@@ -700,8 +705,8 @@ function computeRoutes(
     };
     const from = stubFor('source');
     const to = stubFor('target');
-    const start = from[2]!,
-      goal = to[2]!;
+    const start = from[2],
+      goal = to[2];
     const startDirection = outward(p.source);
     const goalDirection = (outward(p.target) + 2) & 3;
     const middle = search(
@@ -715,7 +720,7 @@ function computeRoutes(
       occupancy,
     ) ?? [start, { x: goal.x, y: start.y }, goal];
     const inner = simplify(middle);
-    const points = [from[0]!, from[1]!, ...inner, to[1]!, to[0]!];
+    const points = [from[0], from[1], ...inner, to[1], to[0]];
     occupancy.add(inner);
     const twinId = twins.get(edge.id);
     const twin = twinId && board.edges.find((item) => item.id === twinId);
@@ -737,21 +742,19 @@ function computeRoutes(
     routed.push({ id: edge.id, points, stubs: [2, points.length - 3] });
     // No room for a twin lane: the reply gets its own route.
     const tp = ports.get(twin.id)!;
-    const back = [
-      stub(byId.get(twin.source)!, tp.source, 0, 1),
-      stub(byId.get(twin.target)!, tp.target, 0, 1),
-    ];
+    const backFrom = stub(byId.get(twin.source)!, tp.source, 0, 1);
+    const backTo = stub(byId.get(twin.target)!, tp.target, 0, 1);
     const route = search(
-      back[0]![2]!,
+      backFrom[2],
       outward(tp.source),
-      back[1]![2]!,
+      backTo[2],
       (outward(tp.target) + 2) & 3,
-      searchObstacles([back[0]![2]!, back[1]![2]!]),
+      searchObstacles([backFrom[2], backTo[2]]),
       xsBase,
       ysBase,
       occupancy,
-    ) ?? [back[0]![2]!, back[1]![2]!];
-    const reply = [back[0]![0]!, back[0]![1]!, ...simplify(route), back[1]![1]!, back[1]![0]!];
+    ) ?? [backFrom[2], backTo[2]];
+    const reply = [backFrom[0], backFrom[1], ...simplify(route), backTo[1], backTo[0]];
     occupancy.add(simplify(route));
     routed.push({ id: twin.id, points: reply, stubs: [2, reply.length - 3] });
   }

@@ -171,7 +171,7 @@ type Gesture =
 const inTextField = (target: EventTarget | null) =>
   !!(target as HTMLElement | null)?.closest?.('input,textarea,select,[contenteditable]');
 
-export function useCanvasDrawing(options: {
+type DrawingOptions = {
   board: BoardDocument | null;
   boardRef: { current: BoardDocument | null };
   setBoard: (change: (board: BoardDocument | null) => BoardDocument | null) => void;
@@ -182,7 +182,74 @@ export function useCanvasDrawing(options: {
   editable: boolean;
   /** Called when a drawing becomes selected, so concept/arrow selection can clear. */
   onSelect: () => void;
+};
+function useDrawingClipboard({
+  boardRef,
+  commit,
+  selectedIds,
+  select,
+  setNotice,
+  setOpen,
+  setToolState,
+}: Pick<DrawingOptions, 'boardRef' | 'commit'> & {
+  selectedIds: readonly string[];
+  select: (ids: readonly string[]) => void;
+  setNotice: (message: string) => void;
+  setOpen: (open: boolean) => void;
+  setToolState: (tool: DrawingTool) => void;
 }) {
+  const clipboard = useRef<{ text: string; pastes: number } | null>(null);
+  /** Adds the copied drawings as one edit and selects them; false when the text is not ours. */
+  const pasteText = useCallback(
+    (text: string) => {
+      const copied = readDrawingClipboard(text);
+      if (!copied) return false;
+      const current = boardRef.current;
+      if (!current || !copied.length) return true;
+      if (clipboard.current?.text !== text) clipboard.current = { text, pastes: 0 };
+      clipboard.current.pastes += 1;
+      const pasted = pasteDrawings(current, copied, PASTE_OFFSET * clipboard.current.pastes, () =>
+        crypto.randomUUID(),
+      );
+      if (!pasted) {
+        setNotice(LIMIT_NOTICE);
+        return true;
+      }
+      commit(pasted.board);
+      setOpen(true);
+      setToolState('select');
+      select(pasted.ids);
+      setNotice(`Pasted ${plural(pasted.ids.length)}.`);
+      return true;
+    },
+    [boardRef, commit, setOpen, select, setToolState, setNotice],
+  );
+  const copySelection = useCallback(() => {
+    const current = boardRef.current;
+    if (!current || !selectedIds.length) return null;
+    const text = drawingClipboard(current, selectedIds);
+    clipboard.current = { text, pastes: 0 };
+    return text;
+  }, [boardRef, selectedIds]);
+  const duplicate = useCallback(() => {
+    const current = boardRef.current;
+    if (!current || !selectedIds.length) return;
+    const pasted = pasteDrawings(
+      current,
+      readDrawingClipboard(drawingClipboard(current, selectedIds)) ?? [],
+      PASTE_OFFSET,
+      () => crypto.randomUUID(),
+    );
+    if (!pasted) {
+      setNotice(LIMIT_NOTICE);
+      return;
+    }
+    commit(pasted.board);
+    select(pasted.ids);
+  }, [boardRef, commit, select, selectedIds, setNotice]);
+  return { pasteText, copySelection, duplicate };
+}
+export function useCanvasDrawing(options: DrawingOptions) {
   const { board, boardRef, setBoard, commit, begin, end, editable, onSelect } = options;
   const [chosenTool, setToolState] = useState<DrawingTool>('diagram');
   // Viewing someone else's board, or a generation in flight, puts the pencil down.
@@ -201,7 +268,6 @@ export function useCanvasDrawing(options: {
   const [notice, setNotice] = useState('');
   const layers = useDrawingLayers({ board, boardRef, commit, onNotice: setNotice });
   const setLayersOpen = layers.setOpen;
-  const clipboard = useRef<{ text: string; pastes: number } | null>(null);
   // Drawings removed by undo or another edit, or on a layer since hidden or locked, are no
   // longer selected.
   const selection = useMemo(
@@ -334,54 +400,15 @@ export function useCanvasDrawing(options: {
     },
     [boardRef, commit, layers.drawOn],
   );
-  /** Adds the copied drawings as one edit and selects them; false when the text is not ours. */
-  const pasteText = useCallback(
-    (text: string) => {
-      const copied = readDrawingClipboard(text);
-      if (!copied) return false;
-      const current = boardRef.current;
-      if (!current || !copied.length) return true;
-      if (clipboard.current?.text !== text) clipboard.current = { text, pastes: 0 };
-      clipboard.current.pastes += 1;
-      const pasted = pasteDrawings(current, copied, PASTE_OFFSET * clipboard.current.pastes, () =>
-        crypto.randomUUID(),
-      );
-      if (!pasted) {
-        setNotice(LIMIT_NOTICE);
-        return true;
-      }
-      commit(pasted.board);
-      setOpen(true);
-      setToolState('select');
-      select(pasted.ids);
-      setNotice(`Pasted ${plural(pasted.ids.length)}.`);
-      return true;
-    },
-    [boardRef, commit, setOpen, select],
-  );
-  const copySelection = useCallback(() => {
-    const current = boardRef.current;
-    if (!current || !selectedIds.length) return null;
-    const text = drawingClipboard(current, selectedIds);
-    clipboard.current = { text, pastes: 0 };
-    return text;
-  }, [boardRef, selectedIds]);
-  const duplicate = useCallback(() => {
-    const current = boardRef.current;
-    if (!current || !selectedIds.length) return;
-    const pasted = pasteDrawings(
-      current,
-      readDrawingClipboard(drawingClipboard(current, selectedIds)) ?? [],
-      PASTE_OFFSET,
-      () => crypto.randomUUID(),
-    );
-    if (!pasted) {
-      setNotice(LIMIT_NOTICE);
-      return;
-    }
-    commit(pasted.board);
-    select(pasted.ids);
-  }, [boardRef, commit, select, selectedIds]);
+  const { pasteText, copySelection, duplicate } = useDrawingClipboard({
+    boardRef,
+    commit,
+    selectedIds,
+    select,
+    setNotice,
+    setOpen,
+    setToolState,
+  });
   const selectAll = useCallback(() => {
     const current = boardRef.current;
     if (!current) return;
@@ -563,20 +590,13 @@ export function DrawingControls({ drawing }: { drawing: CanvasDrawing }) {
     active,
     open,
     setOpen,
-    selection,
     selected,
     selectedIds,
     select,
     style,
-    restyle,
     setDraft,
     setRotationHandle,
     setMarquee,
-    changeDrawing,
-    changeDrawings,
-    rotateDrawings,
-    removeSelected,
-    duplicate,
     add,
     layers,
     notice,
@@ -836,48 +856,6 @@ export function DrawingControls({ drawing }: { drawing: CanvasDrawing }) {
     }
   };
 
-  const concepts = board.nodes;
-  const boardLayers: readonly BoardDrawingLayer[] = board.drawingLayers ?? [];
-  const changeable = selection.filter((item) => isDrawingEditable(item, boardLayers));
-  const allLocked = selection.length > 0 && selection.every((item) => item.locked);
-  const single = selected && changeable.includes(selected) ? selected : null;
-  const editsText = single?.shape === 'text' || single?.shape === 'dimension';
-  const filled = selection.length
-    ? selection.some((item) => FILLABLE_SHAPES.includes(item.shape))
-    : tool === 'rect' || tool === 'ellipse';
-  const ended = selection.some((item) => OPEN_SHAPES.includes(item.shape));
-  /** Sets (or, with undefined, clears) a style on the editable selected drawings. */
-  const setSelected = <K extends keyof BoardDrawing>(
-    key: K,
-    value: BoardDrawing[K] | undefined,
-    applies: (item: BoardDrawing) => boolean = () => true,
-  ) =>
-    changeDrawings(
-      changeable.filter(applies).map((item) => item.id),
-      (item) => {
-        const next = { ...item };
-        if (value === undefined) delete next[key];
-        else next[key] = value;
-        return next;
-      },
-    );
-  const shown = changeable[0] ?? selection[0] ?? style;
-  const drawingTool = tool !== 'diagram' && tool !== 'erase' && tool !== 'select';
-  const showPanel = !layers.open && (selection.length > 0 || drawingTool);
-  const styleDisabled = selection.length > 0 && !changeable.length;
-  const sharedAnchor = changeable.every((item) => item.anchorId === changeable[0]?.anchorId)
-    ? (changeable[0]?.anchorId ?? '')
-    : 'mixed';
-  const sharedLayer = selection.every((item) => item.layerId === selection[0]?.layerId)
-    ? (selection[0]?.layerId ?? '')
-    : 'mixed';
-  const openLayers = boardLayers.filter((layer) => !layer.hidden && !layer.locked);
-  const panelName = selected
-    ? 'Selected drawing'
-    : selection.length
-      ? 'Selected drawings'
-      : 'Drawing style';
-
   return (
     <>
       {active && (
@@ -955,459 +933,525 @@ export function DrawingControls({ drawing }: { drawing: CanvasDrawing }) {
         </p>
       )}
       {open && layers.open && <DrawingLayersPanel board={board} layers={layers} />}
-      {open && showPanel && (
-        <section className="drawing-panel" aria-label={panelName}>
-          {selection.length > 1 && (
-            <p className="drawing-count">
-              {plural(selection.length)} selected
-              {changeable.length < selection.length &&
-                ` · ${selection.length - changeable.length} locked`}
-            </p>
-          )}
-          {selected?.locked && (
-            <p className="drawing-count">
-              <Lock size={12} aria-hidden /> Locked: unlock it to move or change it.
-            </p>
-          )}
-          <fieldset className="drawing-fieldset" disabled={styleDisabled}>
-            <div className="drawing-inks" role="radiogroup" aria-label="Ink">
-              {ILLUSTRATION_INKS.map((ink) => (
-                <button
-                  key={ink}
-                  role="radio"
-                  aria-checked={shown.ink === ink}
-                  aria-label={`${ink} ink`}
-                  title={ink}
-                  style={{ background: INK_VALUES[ink] }}
-                  onClick={() => restyle({ ink })}
-                />
+      {open && <DrawingProperties drawing={drawing} board={board} textInput={textInput} />}
+    </>
+  );
+}
+
+/** Style and object properties for the current tool or selection. */
+function DrawingProperties({
+  drawing,
+  board,
+  textInput,
+}: {
+  drawing: CanvasDrawing;
+  board: BoardDocument;
+  textInput: React.RefObject<HTMLTextAreaElement>;
+}) {
+  const {
+    tool,
+    selection,
+    selected,
+    selectedIds,
+    style,
+    restyle,
+    changeDrawing,
+    changeDrawings,
+    rotateDrawings,
+    removeSelected,
+    duplicate,
+    layers,
+  } = drawing;
+  const concepts = board.nodes;
+  const boardLayers: readonly BoardDrawingLayer[] = board.drawingLayers ?? [];
+  const changeable = selection.filter((item) => isDrawingEditable(item, boardLayers));
+  const allLocked = selection.length > 0 && selection.every((item) => item.locked);
+  const single = selected && changeable.includes(selected) ? selected : null;
+  const editsText = single?.shape === 'text' || single?.shape === 'dimension';
+  const filled = selection.length
+    ? selection.some((item) => FILLABLE_SHAPES.includes(item.shape))
+    : tool === 'rect' || tool === 'ellipse';
+  const ended = selection.some((item) => OPEN_SHAPES.includes(item.shape));
+  /** Sets (or, with undefined, clears) a style on the editable selected drawings. */
+  const setSelected = <K extends keyof BoardDrawing>(
+    key: K,
+    value: BoardDrawing[K] | undefined,
+    applies: (item: BoardDrawing) => boolean = () => true,
+  ) =>
+    changeDrawings(
+      changeable.filter(applies).map((item) => item.id),
+      (item) => {
+        const next = { ...item };
+        if (value === undefined) delete next[key];
+        else next[key] = value;
+        return next;
+      },
+    );
+  const shown = changeable[0] ?? selection[0] ?? style;
+  const drawingTool = tool !== 'diagram' && tool !== 'erase' && tool !== 'select';
+  const showPanel = !layers.open && (selection.length > 0 || drawingTool);
+  const styleDisabled = selection.length > 0 && !changeable.length;
+  const sharedAnchor = changeable.every((item) => item.anchorId === changeable[0]?.anchorId)
+    ? (changeable[0]?.anchorId ?? '')
+    : 'mixed';
+  const sharedLayer = selection.every((item) => item.layerId === selection[0]?.layerId)
+    ? (selection[0]?.layerId ?? '')
+    : 'mixed';
+  const openLayers = boardLayers.filter((layer) => !layer.hidden && !layer.locked);
+  const panelName = selected
+    ? 'Selected drawing'
+    : selection.length
+      ? 'Selected drawings'
+      : 'Drawing style';
+
+  if (!showPanel) return null;
+  return (
+    <section className="drawing-panel" aria-label={panelName}>
+      {selection.length > 1 && (
+        <p className="drawing-count">
+          {plural(selection.length)} selected
+          {changeable.length < selection.length &&
+            ` · ${selection.length - changeable.length} locked`}
+        </p>
+      )}
+      {selected?.locked && (
+        <p className="drawing-count">
+          <Lock size={12} aria-hidden /> Locked: unlock it to move or change it.
+        </p>
+      )}
+      <fieldset className="drawing-fieldset" disabled={styleDisabled}>
+        <div className="drawing-inks" role="radiogroup" aria-label="Ink">
+          {ILLUSTRATION_INKS.map((ink) => (
+            <button
+              key={ink}
+              role="radio"
+              aria-checked={shown.ink === ink}
+              aria-label={`${ink} ink`}
+              title={ink}
+              style={{ background: INK_VALUES[ink] }}
+              onClick={() => restyle({ ink })}
+            />
+          ))}
+        </div>
+        <div className="drawing-options">
+          <label>
+            Line
+            <select
+              aria-label="Line style"
+              value={shown.line}
+              onChange={(event) => restyle({ line: event.target.value as DrawingLineStyle })}
+            >
+              {LINES.map((line) => (
+                <option key={line.value} value={line.value}>
+                  {line.label}
+                </option>
               ))}
-            </div>
-            <div className="drawing-options">
-              <label>
-                Line
-                <select
-                  aria-label="Line style"
-                  value={shown.line}
-                  onChange={(event) => restyle({ line: event.target.value as DrawingLineStyle })}
-                >
-                  {LINES.map((line) => (
-                    <option key={line.value} value={line.value}>
-                      {line.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Weight
-                <select
-                  aria-label="Line weight"
-                  value={shown.strokeWidth}
-                  onChange={(event) => restyle({ strokeWidth: Number(event.target.value) })}
-                >
-                  {WEIGHTS.map((weight) => (
-                    <option key={weight.value} value={weight.value}>
-                      {weight.label}
-                    </option>
-                  ))}
-                  {!WEIGHTS.some((weight) => weight.value === shown.strokeWidth) && (
-                    <option value={shown.strokeWidth}>{shown.strokeWidth}</option>
-                  )}
-                </select>
-              </label>
-              {filled && (
-                <label className="drawing-check">
-                  <input
-                    type="checkbox"
-                    checked={!!shown.fill}
-                    onChange={(event) => restyle({ fill: event.target.checked })}
-                  />
-                  Fill
-                </label>
+            </select>
+          </label>
+          <label>
+            Weight
+            <select
+              aria-label="Line weight"
+              value={shown.strokeWidth}
+              onChange={(event) => restyle({ strokeWidth: Number(event.target.value) })}
+            >
+              {WEIGHTS.map((weight) => (
+                <option key={weight.value} value={weight.value}>
+                  {weight.label}
+                </option>
+              ))}
+              {!WEIGHTS.some((weight) => weight.value === shown.strokeWidth) && (
+                <option value={shown.strokeWidth}>{shown.strokeWidth}</option>
               )}
-            </div>
-            {changeable.length > 0 && (
-              <div className="drawing-options">
+            </select>
+          </label>
+          {filled && (
+            <label className="drawing-check">
+              <input
+                type="checkbox"
+                checked={!!shown.fill}
+                onChange={(event) => restyle({ fill: event.target.checked })}
+              />
+              Fill
+            </label>
+          )}
+        </div>
+        {changeable.length > 0 && (
+          <div className="drawing-options">
+            <label>
+              Opacity
+              <select
+                aria-label="Opacity"
+                value={changeable[0]!.opacity ?? 1}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  setSelected('opacity', value < 1 ? value : undefined);
+                }}
+              >
+                {OPACITIES.map((value) => (
+                  <option key={value} value={value}>
+                    {value * 100}%
+                  </option>
+                ))}
+              </select>
+            </label>
+            {filled && (
+              <>
                 <label>
-                  Opacity
+                  Fill ink
                   <select
-                    aria-label="Opacity"
-                    value={changeable[0]!.opacity ?? 1}
-                    onChange={(event) => {
-                      const value = Number(event.target.value);
-                      setSelected('opacity', value < 1 ? value : undefined);
-                    }}
+                    aria-label="Fill ink"
+                    value={changeable[0]!.fillInk ?? ''}
+                    onChange={(event) =>
+                      setSelected(
+                        'fillInk',
+                        (event.target.value || undefined) as IllustrationInk | undefined,
+                        (item) => FILLABLE_SHAPES.includes(item.shape),
+                      )
+                    }
                   >
-                    {OPACITIES.map((value) => (
-                      <option key={value} value={value}>
-                        {value * 100}%
+                    <option value="">Outline ink</option>
+                    {ILLUSTRATION_INKS.map((ink) => (
+                      <option key={ink} value={ink}>
+                        {ink}
                       </option>
                     ))}
                   </select>
                 </label>
-                {filled && (
-                  <>
-                    <label>
-                      Fill ink
-                      <select
-                        aria-label="Fill ink"
-                        value={changeable[0]!.fillInk ?? ''}
-                        onChange={(event) =>
-                          setSelected(
-                            'fillInk',
-                            (event.target.value || undefined) as IllustrationInk | undefined,
-                            (item) => FILLABLE_SHAPES.includes(item.shape),
-                          )
-                        }
-                      >
-                        <option value="">Outline ink</option>
-                        {ILLUSTRATION_INKS.map((ink) => (
-                          <option key={ink} value={ink}>
-                            {ink}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Hatch
-                      <select
-                        aria-label="Hatch"
-                        value={changeable[0]!.hatch ?? ''}
-                        onChange={(event) =>
-                          setSelected(
-                            'hatch',
-                            (event.target.value || undefined) as DrawingHatch | undefined,
-                            (item) => FILLABLE_SHAPES.includes(item.shape),
-                          )
-                        }
-                      >
-                        {HATCHES.map((hatch) => (
-                          <option key={hatch.value} value={hatch.value}>
-                            {hatch.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </>
-                )}
-                {ended &&
-                  (['startMarker', 'endMarker'] as const).map((key) => (
-                    <label key={key}>
-                      {key === 'startMarker' ? 'Start' : 'End'}
-                      <select
-                        aria-label={key === 'startMarker' ? 'Start marker' : 'End marker'}
-                        value={
-                          changeable[0]![key] ??
-                          (key === 'endMarker' && changeable[0]!.shape === 'arrow'
-                            ? 'arrow'
-                            : 'none')
-                        }
-                        onChange={(event) =>
-                          setSelected(key, event.target.value as DrawingMarker, (item) =>
-                            OPEN_SHAPES.includes(item.shape),
-                          )
-                        }
-                      >
-                        {MARKERS.map((marker) => (
-                          <option key={marker.value} value={marker.value}>
-                            {marker.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ))}
-              </div>
+                <label>
+                  Hatch
+                  <select
+                    aria-label="Hatch"
+                    value={changeable[0]!.hatch ?? ''}
+                    onChange={(event) =>
+                      setSelected(
+                        'hatch',
+                        (event.target.value || undefined) as DrawingHatch | undefined,
+                        (item) => FILLABLE_SHAPES.includes(item.shape),
+                      )
+                    }
+                  >
+                    {HATCHES.map((hatch) => (
+                      <option key={hatch.value} value={hatch.value}>
+                        {hatch.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
             )}
-          </fieldset>
-          {single && editsText && (
-            <label className="drawing-text">
-              {single.shape === 'text' ? 'Text' : 'Label (blank shows the length)'}
-              <textarea
-                ref={textInput}
-                rows={single.shape === 'text' ? 2 : 1}
-                maxLength={500}
-                // Text drawings need some text; an emptied one keeps its last words.
-                defaultValue={single.text ?? ''}
-                key={single.id}
-                onBlur={(event) => {
-                  const text = event.target.value;
-                  if (single.shape === 'text' && !text.trim()) {
-                    event.target.value = single.text ?? '';
-                    return;
-                  }
-                  if (text !== (single.text ?? ''))
-                    changeDrawing(single.id, (item) => {
-                      const next: BoardDrawing = { ...item, text };
-                      if (!text.trim()) delete next.text;
-                      return next;
-                    });
-                }}
-              />
-            </label>
-          )}
-          {single?.shape === 'text' && (
-            <div className="drawing-options">
-              <label>
-                Align
-                <select
-                  aria-label="Text alignment"
-                  value={single.align ?? 'start'}
-                  onChange={(event) => {
-                    // Keep the words where they are: move x to the new anchor point.
-                    const align = event.target.value as DrawingTextAlign;
-                    changeDrawing(single.id, (item) => {
-                      const left = drawingFrame(item).x;
-                      const width = drawingTextSize(item).width;
-                      const next: BoardDrawing = {
-                        ...item,
-                        x: round(
-                          left + (align === 'middle' ? width / 2 : align === 'end' ? width : 0),
-                        ),
-                        align,
-                      };
-                      if (align === 'start') delete next.align;
-                      return next;
-                    });
-                  }}
-                >
-                  <option value="start">Left</option>
-                  <option value="middle">Centre</option>
-                  <option value="end">Right</option>
-                </select>
-              </label>
-              <label className="drawing-check">
-                <input
-                  type="checkbox"
-                  checked={!!single.bold}
-                  onChange={(event) => setSelected('bold', event.target.checked || undefined)}
-                />
-                Bold
-              </label>
-              <label className="drawing-check">
-                <input
-                  type="checkbox"
-                  checked={!!single.background}
-                  onChange={(event) => setSelected('background', event.target.checked || undefined)}
-                />
-                Backdrop
-              </label>
-            </div>
-          )}
-          {single?.shape === 'text' && (
-            <label>
-              Size
-              <select
-                aria-label="Text size"
-                value={single.fontSize ?? 16}
-                onChange={(event) =>
-                  changeDrawing(single.id, (item) => ({
+            {ended &&
+              (['startMarker', 'endMarker'] as const).map((key) => (
+                <label key={key}>
+                  {key === 'startMarker' ? 'Start' : 'End'}
+                  <select
+                    aria-label={key === 'startMarker' ? 'Start marker' : 'End marker'}
+                    value={
+                      changeable[0]![key] ??
+                      (key === 'endMarker' && changeable[0]!.shape === 'arrow' ? 'arrow' : 'none')
+                    }
+                    onChange={(event) =>
+                      setSelected(key, event.target.value as DrawingMarker, (item) =>
+                        OPEN_SHAPES.includes(item.shape),
+                      )
+                    }
+                  >
+                    {MARKERS.map((marker) => (
+                      <option key={marker.value} value={marker.value}>
+                        {marker.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+          </div>
+        )}
+      </fieldset>
+      {single && editsText && (
+        <label className="drawing-text">
+          {single.shape === 'text' ? 'Text' : 'Label (blank shows the length)'}
+          <textarea
+            ref={textInput}
+            rows={single.shape === 'text' ? 2 : 1}
+            maxLength={500}
+            // Text drawings need some text; an emptied one keeps its last words.
+            defaultValue={single.text ?? ''}
+            key={single.id}
+            onBlur={(event) => {
+              const text = event.target.value;
+              if (single.shape === 'text' && !text.trim()) {
+                event.target.value = single.text ?? '';
+                return;
+              }
+              if (text !== (single.text ?? ''))
+                changeDrawing(single.id, (item) => {
+                  const next: BoardDrawing = { ...item, text };
+                  if (!text.trim()) delete next.text;
+                  return next;
+                });
+            }}
+          />
+        </label>
+      )}
+      {single?.shape === 'text' && (
+        <div className="drawing-options">
+          <label>
+            Align
+            <select
+              aria-label="Text alignment"
+              value={single.align ?? 'start'}
+              onChange={(event) => {
+                // Keep the words where they are: move x to the new anchor point.
+                const align = event.target.value as DrawingTextAlign;
+                changeDrawing(single.id, (item) => {
+                  const left = drawingFrame(item).x;
+                  const width = drawingTextSize(item).width;
+                  const next: BoardDrawing = {
                     ...item,
-                    fontSize: Number(event.target.value),
-                  }))
-                }
-              >
-                {FONT_SIZES.map((size) => (
-                  <option key={size} value={size}>
-                    {size}px
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {!selection.length && (
-            <label>
-              Draw on
-              <select
-                aria-label="Draw on layer"
-                value={layers.drawOn ?? ''}
-                onChange={(event) => layers.setDrawOn(event.target.value || null)}
-              >
-                <option value="">Base layer</option>
-                {openLayers.map((layer) => (
-                  <option key={layer.id} value={layer.id}>
-                    {layer.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {!selection.length && tool === 'dimension' && (
-            <p className="drawing-count">
-              Scale:{' '}
-              {board.drawingScale
-                ? `1 grid square = ${board.drawingScale.gridValue} ${board.drawingScale.unit}`
-                : 'grid units (u)'}
-              .{' '}
-              <button className="drawing-link" onClick={() => layers.setOpen(true)}>
-                Set scale
-              </button>
-            </p>
-          )}
-          {changeable.length > 0 && (
-            <>
-              <label>
-                Moves with
-                <select
-                  aria-label="Moves with"
-                  value={sharedAnchor}
-                  onChange={(event) =>
-                    changeDrawings(
-                      changeable.map((item) => item.id),
-                      (item) => anchorDrawing(item, event.target.value || null, board.positions),
-                    )
-                  }
-                >
-                  {sharedAnchor === 'mixed' && (
-                    <option value="mixed" disabled>
-                      Mixed
-                    </option>
-                  )}
-                  <option value="">Canvas (stays put)</option>
-                  {concepts.map((node) => (
-                    <option key={node.id} value={node.id}>
-                      {node.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Layer
-                <select
-                  aria-label="Layer"
-                  value={sharedLayer}
-                  onChange={(event) =>
-                    changeDrawings(
-                      changeable.map((item) => item.id),
-                      (item) => {
-                        const next = { ...item };
-                        if (event.target.value) next.layerId = event.target.value;
-                        else delete next.layerId;
-                        return next;
-                      },
-                    )
-                  }
-                >
-                  {sharedLayer === 'mixed' && (
-                    <option value="mixed" disabled>
-                      Mixed
-                    </option>
-                  )}
-                  <option value="">Base layer</option>
-                  {openLayers.map((layer) => (
-                    <option key={layer.id} value={layer.id}>
-                      {layer.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          )}
-          {single && ROTATABLE_SHAPES.includes(single.shape) && (
-            <label>
-              Rotation (°)
-              <input
-                aria-label="Rotation in degrees"
-                type="number"
-                min={-180}
-                max={180}
-                step={1}
-                key={`${single.id}:${single.rotation ?? 0}`}
-                defaultValue={single.rotation ?? 0}
-                onBlur={(event) => {
-                  const value = Number(event.target.value);
-                  if (!Number.isFinite(value)) return;
-                  const rotation = normalizeRotation(value);
-                  if (rotation === (single.rotation ?? 0)) return;
-                  changeDrawing(single.id, (item) => {
-                    const next: BoardDrawing = { ...item, rotation };
-                    if (!rotation) delete next.rotation;
-                    return next;
-                  });
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur();
-                }}
-              />
-            </label>
-          )}
-          {changeable.length > 1 && (
-            <label>
-              Turn selection (°)
-              <input
-                aria-label="Turn selection by degrees"
-                type="number"
-                min={-180}
-                max={180}
-                step={1}
-                defaultValue={0}
-                onBlur={(event) => {
-                  const value = Number(event.target.value);
-                  event.target.value = '0';
-                  if (!Number.isFinite(value)) return;
-                  rotateDrawings(
-                    changeable.map((item) => item.id),
-                    normalizeRotation(value),
-                  );
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur();
-                }}
-              />
-            </label>
-          )}
-          {changeable.length > 0 && (
-            <button
-              className="drawing-delete"
-              onClick={() =>
-                rotateDrawings(
+                    x: round(left + (align === 'middle' ? width / 2 : align === 'end' ? width : 0)),
+                    align,
+                  };
+                  if (align === 'start') delete next.align;
+                  return next;
+                });
+              }}
+            >
+              <option value="start">Left</option>
+              <option value="middle">Centre</option>
+              <option value="end">Right</option>
+            </select>
+          </label>
+          <label className="drawing-check">
+            <input
+              type="checkbox"
+              checked={!!single.bold}
+              onChange={(event) => setSelected('bold', event.target.checked || undefined)}
+            />
+            Bold
+          </label>
+          <label className="drawing-check">
+            <input
+              type="checkbox"
+              checked={!!single.background}
+              onChange={(event) => setSelected('background', event.target.checked || undefined)}
+            />
+            Backdrop
+          </label>
+        </div>
+      )}
+      {single?.shape === 'text' && (
+        <label>
+          Size
+          <select
+            aria-label="Text size"
+            value={single.fontSize ?? 16}
+            onChange={(event) =>
+              changeDrawing(single.id, (item) => ({
+                ...item,
+                fontSize: Number(event.target.value),
+              }))
+            }
+          >
+            {FONT_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size}px
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!selection.length && (
+        <label>
+          Draw on
+          <select
+            aria-label="Draw on layer"
+            value={layers.drawOn ?? ''}
+            onChange={(event) => layers.setDrawOn(event.target.value || null)}
+          >
+            <option value="">Base layer</option>
+            {openLayers.map((layer) => (
+              <option key={layer.id} value={layer.id}>
+                {layer.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!selection.length && tool === 'dimension' && (
+        <p className="drawing-count">
+          Scale:{' '}
+          {board.drawingScale
+            ? `1 grid square = ${board.drawingScale.gridValue} ${board.drawingScale.unit}`
+            : 'grid units (u)'}
+          .{' '}
+          <button className="drawing-link" onClick={() => layers.setOpen(true)}>
+            Set scale
+          </button>
+        </p>
+      )}
+      {changeable.length > 0 && (
+        <>
+          <label>
+            Moves with
+            <select
+              aria-label="Moves with"
+              value={sharedAnchor}
+              onChange={(event) =>
+                changeDrawings(
                   changeable.map((item) => item.id),
-                  90,
+                  (item) => anchorDrawing(item, event.target.value || null, board.positions),
                 )
               }
             >
-              <RotateCw size={14} /> Rotate 90°
-            </button>
-          )}
-          {selection.length > 0 && (
-            <>
-              <label className="drawing-check">
-                <input
-                  type="checkbox"
-                  checked={allLocked}
-                  onChange={(event) =>
-                    changeDrawings(
-                      selectedIds,
-                      (item) => {
-                        const next = { ...item };
-                        if (event.target.checked) next.locked = true;
-                        else delete next.locked;
-                        return next;
-                      },
-                      true,
-                    )
-                  }
-                />
-                Lock (no moving or changes)
-              </label>
-              <div className="drawing-actions">
-                <button className="drawing-delete" onClick={duplicate}>
-                  <Copy size={14} /> Duplicate
-                </button>
-                {changeable.length > 0 && (
-                  <button className="drawing-delete" onClick={removeSelected}>
-                    <Trash2 size={14} />{' '}
-                    {selected ? 'Delete drawing' : `Delete ${plural(changeable.length)}`}
-                  </button>
-                )}
-              </div>
-              <p className="drawing-hint">
-                Shift+click adds to the selection · Ctrl/⌘ C, X, V copy, cut and paste · Ctrl/⌘ D
-                duplicates
-              </p>
-            </>
-          )}
-        </section>
+              {sharedAnchor === 'mixed' && (
+                <option value="mixed" disabled>
+                  Mixed
+                </option>
+              )}
+              <option value="">Canvas (stays put)</option>
+              {concepts.map((node) => (
+                <option key={node.id} value={node.id}>
+                  {node.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Layer
+            <select
+              aria-label="Layer"
+              value={sharedLayer}
+              onChange={(event) =>
+                changeDrawings(
+                  changeable.map((item) => item.id),
+                  (item) => {
+                    const next = { ...item };
+                    if (event.target.value) next.layerId = event.target.value;
+                    else delete next.layerId;
+                    return next;
+                  },
+                )
+              }
+            >
+              {sharedLayer === 'mixed' && (
+                <option value="mixed" disabled>
+                  Mixed
+                </option>
+              )}
+              <option value="">Base layer</option>
+              {openLayers.map((layer) => (
+                <option key={layer.id} value={layer.id}>
+                  {layer.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
       )}
-    </>
+      {single && ROTATABLE_SHAPES.includes(single.shape) && (
+        <label>
+          Rotation (°)
+          <input
+            aria-label="Rotation in degrees"
+            type="number"
+            min={-180}
+            max={180}
+            step={1}
+            key={`${single.id}:${single.rotation ?? 0}`}
+            defaultValue={single.rotation ?? 0}
+            onBlur={(event) => {
+              const value = Number(event.target.value);
+              if (!Number.isFinite(value)) return;
+              const rotation = normalizeRotation(value);
+              if (rotation === (single.rotation ?? 0)) return;
+              changeDrawing(single.id, (item) => {
+                const next: BoardDrawing = { ...item, rotation };
+                if (!rotation) delete next.rotation;
+                return next;
+              });
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+          />
+        </label>
+      )}
+      {changeable.length > 1 && (
+        <label>
+          Turn selection (°)
+          <input
+            aria-label="Turn selection by degrees"
+            type="number"
+            min={-180}
+            max={180}
+            step={1}
+            defaultValue={0}
+            onBlur={(event) => {
+              const value = Number(event.target.value);
+              event.target.value = '0';
+              if (!Number.isFinite(value)) return;
+              rotateDrawings(
+                changeable.map((item) => item.id),
+                normalizeRotation(value),
+              );
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+          />
+        </label>
+      )}
+      {changeable.length > 0 && (
+        <button
+          className="drawing-delete"
+          onClick={() =>
+            rotateDrawings(
+              changeable.map((item) => item.id),
+              90,
+            )
+          }
+        >
+          <RotateCw size={14} /> Rotate 90°
+        </button>
+      )}
+      {selection.length > 0 && (
+        <>
+          <label className="drawing-check">
+            <input
+              type="checkbox"
+              checked={allLocked}
+              onChange={(event) =>
+                changeDrawings(
+                  selectedIds,
+                  (item) => {
+                    const next = { ...item };
+                    if (event.target.checked) next.locked = true;
+                    else delete next.locked;
+                    return next;
+                  },
+                  true,
+                )
+              }
+            />
+            Lock (no moving or changes)
+          </label>
+          <div className="drawing-actions">
+            <button className="drawing-delete" onClick={duplicate}>
+              <Copy size={14} /> Duplicate
+            </button>
+            {changeable.length > 0 && (
+              <button className="drawing-delete" onClick={removeSelected}>
+                <Trash2 size={14} />{' '}
+                {selected ? 'Delete drawing' : `Delete ${plural(changeable.length)}`}
+              </button>
+            )}
+          </div>
+          <p className="drawing-hint">
+            Shift+click adds to the selection · Ctrl/⌘ C, X, V copy, cut and paste · Ctrl/⌘ D
+            duplicates
+          </p>
+        </>
+      )}
+    </section>
   );
 }

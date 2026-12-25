@@ -106,8 +106,6 @@ export function BoardsPage({
   const [deleting, setDeleting] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [tab, setTab] = useState<'mine' | 'public' | 'templates' | 'archive'>('mine');
-  const [shared, setShared] = useState<PublicBoard[] | null>(null);
-  const [sharedError, setSharedError] = useState('');
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [tagging, setTagging] = useState<string | null>(null);
@@ -120,9 +118,6 @@ export function BoardsPage({
     setFilterState(filter);
     history.replaceState(history.state, '', boardsInCollectionPath(filter));
   };
-  // Selecting several boards to move them together; ids not currently shown are ignored.
-  const [selecting, setSelecting] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const collections = useBoardCollections(refresh);
   const collectionName = (id: string | null | undefined) =>
     id ? collectionPathLabel(collections.collections, id) || undefined : undefined;
@@ -138,16 +133,7 @@ export function BoardsPage({
   useEffect(() => {
     void refresh().catch(() => undefined);
   }, [refresh]);
-  useEffect(() => {
-    if (tab !== 'public') return;
-    let live = true;
-    fetchPublicBoards()
-      .then((list) => live && setShared(list))
-      .catch((e: Error) => live && setSharedError(e.message));
-    return () => {
-      live = false;
-    };
-  }, [tab]);
+  const { shared, sharedError } = usePublicBoards(tab === 'public');
   const matches = (title: string) => title.toLowerCase().includes(query.trim().toLowerCase());
   const sharedEntries = (shared ?? [])
     .filter((entry) => matches(entry.title) || matches(entry.ownerName))
@@ -178,14 +164,16 @@ export function BoardsPage({
   const entries = visibleEntries
     .filter((entry) => matches(entry.title) || matches(collectionName(entry.collectionId) ?? ''))
     .sort((a, b) => (sort === 'name' ? a.title.localeCompare(b.title) : b.updatedAt - a.updatedAt));
-  const canSelect = selecting && tab === 'mine';
-  const selectedEntries = canSelect ? entries.filter((entry) => selectedIds.has(entry.id)) : [];
-  const toggleSelected = (id: string) =>
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const {
+    canSelect,
+    selectedEntries,
+    selectedIds,
+    toggleSelected,
+    startSelection,
+    selectAll,
+    clearSelection,
+    finishSelection,
+  } = useBoardSelection(entries, tab === 'mine');
   return (
     <main className="page-main boards-main">
       <div className="boards-intro">
@@ -384,8 +372,7 @@ export function BoardsPage({
                 className="boards-select"
                 disabled={library.switching}
                 onClick={() => {
-                  setSelecting(true);
-                  setSelectedIds(new Set());
+                  startSelection();
                   setMoving(null);
                 }}
               >
@@ -399,9 +386,9 @@ export function BoardsPage({
               shown={entries.length}
               collections={collections.collections}
               disabled={library.switching || collections.busy}
-              onSelectAll={() => setSelectedIds(new Set(entries.map((entry) => entry.id)))}
-              onClear={() => setSelectedIds(new Set())}
-              onDone={() => setSelecting(false)}
+              onSelectAll={selectAll}
+              onClear={clearSelection}
+              onDone={finishSelection}
               onMove={async (collectionId) => {
                 // Boards already there need no request.
                 const ids = selectedEntries
@@ -415,8 +402,8 @@ export function BoardsPage({
                     ? `Moved ${count} to ${collectionName(collectionId)}.`
                     : `Removed ${count} from their collections.`,
                 );
-                setSelectedIds(new Set());
-                setSelecting(false);
+                clearSelection();
+                finishSelection();
               }}
             />
           )}
@@ -731,4 +718,51 @@ export function BoardsPage({
       )}
     </main>
   );
+}
+
+function usePublicBoards(active: boolean) {
+  const [shared, setShared] = useState<PublicBoard[] | null>(null);
+  const [sharedError, setSharedError] = useState('');
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    fetchPublicBoards()
+      .then((list) => live && setShared(list))
+      .catch((e: Error) => live && setSharedError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [active]);
+  return { shared, sharedError };
+}
+
+function useBoardSelection(
+  entries: ReturnType<typeof useBoardLibrary>['entries'],
+  active: boolean,
+) {
+  // Selecting several boards to move them together; ids not currently shown are ignored.
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const canSelect = selecting && active;
+  const selectedEntries = canSelect ? entries.filter((entry) => selectedIds.has(entry.id)) : [];
+  const toggleSelected = (id: string) =>
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const clearSelection = () => setSelectedIds(new Set());
+  return {
+    canSelect,
+    selectedEntries,
+    selectedIds,
+    toggleSelected,
+    clearSelection,
+    startSelection() {
+      setSelecting(true);
+      clearSelection();
+    },
+    selectAll: () => setSelectedIds(new Set(entries.map((entry) => entry.id))),
+    finishSelection: () => setSelecting(false),
+  };
 }
