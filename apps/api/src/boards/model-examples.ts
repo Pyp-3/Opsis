@@ -108,12 +108,41 @@ export function exampleEdits(
   const query = Object.keys(actions).length > 0;
   if (query) edits.actions = actions;
   const build = /\b(build|create|make|add)\b/.test(prompt);
+  // A measurement may name a material, joint or color without requesting a change.
+  if (
+    query &&
+    !attached &&
+    !/\b(set|assign|apply|add|make|move|build|create|import|link|unlink|remove|clear)\b/.test(
+      prompt,
+    )
+  )
+    return edits;
   const height = Number(prompt.match(/\d+(?:\.\d+)?/)?.[0]);
   let index = parts.length;
   while (parts.some((p) => p.id === 'demo-' + index || p.id === 'demo-' + index + '-bore')) index++;
   const id = 'demo-' + index;
   const move = prompt.match(/move assembly ([-+]?\d+(?:\.\d+)?)\s*(?:mm\s*)?([xyz])/);
-  if (attached && /delete|remove/.test(prompt)) throw new Error('Remove the attachment first.');
+  if (/^(remove|delete|clear)\b/.test(prompt)) {
+    if (!part || attached) throw new Error('Select a saved part.');
+    const target = prompt
+      .replace(/^(remove|delete|clear)\s*(?:(?:the|this|selected)\s+)*/, '')
+      .replace(/[.!]$/, '');
+    const field = /^(joint|hinge|spring|slider|motor)$/.test(target) ? 'joint' : target;
+    if (
+      field === 'joint' ||
+      field === 'link' ||
+      field === 'operation' ||
+      field === 'assembly' ||
+      field === 'material'
+    ) {
+      edits.upsert = [{ id: part.id, clear: [field] }];
+      edits.reply = 'Cleared ' + field + ' on ' + part.name + '.';
+    } else if (/^(part|it)?$/.test(target) && !prompt.startsWith('clear')) {
+      edits.remove = [part.id];
+      edits.reply = 'Removed ' + part.name + '.';
+    } else throw new Error('Specify the selected part or the property to clear.');
+    return edits;
+  }
   if (move && part?.assembly) {
     const delta: Vector3 = [0, 0, 0];
     delta['xyz'.indexOf(move[2]!)] = Number(move[1]);
@@ -130,9 +159,6 @@ export function exampleEdits(
     const mm = height || 750;
     edits.upsert = table(mm).map((p) => ({ ...p, material: material ?? p.material }));
     edits.reply = 'Table with four legs, ' + mm + ' mm high.';
-  } else if (part && /remove(?! joint)|delete/.test(prompt)) {
-    edits.remove = [part.id];
-    edits.reply = 'Removed ' + part.name + '.';
   } else {
     const shape = /extrud|extrusion|wedge/.test(prompt)
       ? 'extrusion'
@@ -151,8 +177,7 @@ export function exampleEdits(
         patch.size = [...target.size];
         patch.size[/width|wider/.test(prompt) ? 0 : 1] = height;
       }
-      if (/remove joint/.test(prompt)) patch.clear = ['joint'];
-      else if (motion && (!query || build)) patch.joint = joint(motion, target.size[0]);
+      if (motion && (!query || build)) patch.joint = joint(motion, target.size[0]);
       if (/unlink/.test(prompt)) patch.clear = ['link'];
       else if (/\blink\b/.test(prompt))
         patch.link = {
