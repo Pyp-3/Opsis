@@ -45,6 +45,8 @@ func TestLinkSharingAndHiddenPages(t *testing.T) {
 	guest.request("GET", guestPath, nil, 404)
 	guest.request("GET", guestPath+"?page=secret-page-0001", nil, 404)
 	viewer.request("GET", path, nil, 404)
+	viewer.raw("GET", path+"/backlinks", nil, 404)
+	editor.raw("GET", path+"/backlinks", nil, 200)
 
 	owner.request("PATCH", path, map[string]any{"revision": 2, "visibility": "link"}, 200)
 	read := func(c *testClient, url string) (map[string]any, string) {

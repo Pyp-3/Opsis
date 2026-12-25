@@ -137,6 +137,27 @@ describe('chat across pages', () => {
     expect(body.turn.pages).toEqual([DNS_PAGE, SPAM_PAGE]);
   });
 
+  it('keeps the page digest for one repair without starting another session', async () => {
+    const { app, complete } = setup(
+      askToRead([3]),
+      { invalid: true },
+      { ...EMAIL_DEMO, reply: 'Repaired.' },
+    );
+    const response = await generate(app, {
+      pages: { document, current: EMAIL_PAGE },
+      freshSession: true,
+    });
+    expect([200, 409]).toContain(response.statusCode);
+    expect(complete).toHaveBeenCalledTimes(3);
+    const repair = sent(complete, 2);
+    for (const prompt of [repair.user, repair.session?.resumeUser]) {
+      expect(prompt).toContain('Filters learn from what readers mark as spam.');
+      expect(prompt).toContain('Repair your previous invalid JSON');
+    }
+    expect(repair.session?.fresh).toBeUndefined();
+    expect(response.json().turn.pages).toEqual([SPAM_PAGE]);
+  });
+
   it('reads pages once per request, never the current page, and never past the limit', async () => {
     const { app, complete } = setup(askToRead([1, 9, 2]), {
       ...askToRead([3]),
