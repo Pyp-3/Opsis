@@ -1403,7 +1403,7 @@ function BoardWorkspace({
           <div
             id="model-panel"
             role="tabpanel"
-            aria-labelledby="model-tab"
+            aria-labelledby={canvasTab === 'model' ? 'model-tab' : undefined}
             hidden={canvasTab !== 'model'}
           >
             {canvasTab === 'model' && (
