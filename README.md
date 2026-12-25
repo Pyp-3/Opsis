@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Pyp-3/Opsis/actions/workflows/ci.yml/badge.svg)](https://github.com/Pyp-3/Opsis/actions/workflows/ci.yml)
 
-**See what you mean.** Turn questions into editable diagrams, explore each concept, and play a process step by step.
+**See what you mean.** Turn questions into editable diagrams, explore each concept, build 3D models and play a process step by step.
 
 [Download](https://github.com/Pyp-3/Opsis/releases) · [Getting started](docs/GETTING-STARTED.md) · [Documentation](docs/README.md) · [Roadmap](GOALS.md)
 
@@ -28,11 +28,14 @@ _Follow the connections, then select a concept for its explanation._
 - Link concepts to other boards, follow them and return; see incoming links from boards you can access.
 - Edit connections, collapse groups, attach notes and sources, and reuse boards as templates.
 - Edit synthetic process samples and inspect calculated results without a model call; playback keeps data motion synchronized and pauses it outside the visible view.
+- [Build a 3D model](docs/MODELS-3D.md) on any page. Try **Build a table** in Model with the local demo, review edits, measure assemblies, simulate joints and exchange STL, DXF or GLB geometry.
 - Sketch on the canvas beside the icons, for example floor plans, outlines, arrows, labels and dimension lines, to combine process flows with engineering and architecture drawings. Select several drawings, resize them with handles and rotate a selection with its on-canvas handle (several turn together about their shared centre; Shift snaps to 15° steps), copy and paste them between boards, organise them on layers that can be hidden or locked, and set a board scale so dimensions read in real units. The chat agent adds a reviewed sketch on its own layer whenever a picture helps (up to 120 drawings), which appears on the canvas as it streams in and changes by small edits on follow-ups; select your own drawings to put them in focus and the agent works drawing-first and proposes reviewed edits to exactly those. Drawings can also be curved paths, polygons and arcs with fill inks, hatching, opacity and arrow, dot or bar ends. Agents connected over MCP can draw too: they place ready-made symbols (doors, circuit parts, valves, pumps and more), move, scale, mirror, align and repeat groups of drawings, and look at a rendered picture of the board to check their work.
 - Reviewed agent sketches move as complete pieces to avoid concept icons and labels; new concepts and routed connections reserve visible drawing text and blocks. **Arrange downward** rechecks placement without changing drawing ownership or locks, and **Fit diagram** includes visible drawings. Intentional containing frames stay intact; locked marks and existing reader positions are not silently repaired.
-- Turn a board into pages: up to 30 canvases you flip through like a book (arrows or Page Up/Down) or jump between from a page list. Hide pages from viewers while you pitch; a hidden page opens for someone only through its own link.
+- Turn a board into up to 30 pages. Flip through them with the arrows or Page Up/Down, or open the page list. Duplicate a page to try a variation in one undoable step. Hide pages from viewers and share them by individual link. Copies of hidden pages stay hidden and get fresh links.
 - Share a board with **anyone who has the link**, even without an account: they explore each page's live canvas, play the process and read the concepts. Chat can put an answer on a new page, MCP agents work on any page, and exports can cover every page. Public boards are also listed for every account on the server.
 - Save locally with SQLite, organize canvases in nested private collections with breadcrumbs, path search and safe moves (for example Education → Artificial Intelligence → Topic 1), move several boards at once, or let MCP agents file them. Keep undo history, revisions and recovery; invite named accounts on the same server to edit.
+- [Compare interrupted edits](docs/USER-GUIDE.md#review-unsaved-changes) with the saved board before resuming. Keep a separate private copy when another editor has changed the board.
+- Star your own, invited or public boards in **Manage boards**. [Favorite boards](docs/USER-GUIDE.md#favorite-boards) follow your account and open directly from Home.
 - Import text or existing diagrams; export editable JSON, images or Markdown.
 - Share every board in a collection at once; export/import linked collection bundles, download one read-only HTML file, or print a walkthrough to PDF.
 - Plan API token costs in Settings with dated pricing presets or custom rates, explicit token assumptions and a cumulative cost chart. Assumptions follow your account; projections make no model calls.

@@ -10,7 +10,7 @@
 - Dedicated agent/model settings, named profiles, executable-path diagnostics, request limits, provider-reported usage, economical defaults, and model suggestions that require consent.
 - Follow-up prompts that include the current graph and selected concept; existing node positions are retained.
 - Concept explanations, editable labels and icons, searchable navigation, and incoming/outgoing relationship navigation.
-- Named SQLite-backed boards, private collections, private duplicates, archives, browsable saved revisions, reusable templates, persistent undo/redo, and browser recovery copies.
+- Named SQLite-backed boards, private collections, account favorites, private duplicates, archives, browsable saved revisions, reusable templates, persistent undo/redo, and a comparison before restoring interrupted edits.
 - Selective review of proposed concept/connection changes, persistent position pins, keyboard connection editing, branch conditions and descriptions; one bounded invalid-output repair attempt.
 - Topic-specific next steps in a small menu above the composer (hidden until opened), per-concept uncertainty annotations, and a guided walkthrough.
 - A canvas-first workspace: sharing and groups drop down from the header, and the sidebar, big-picture card, canvas toolbar and composer can each be tucked away (toolbar and composer choices are remembered per device).
@@ -22,7 +22,8 @@
 - Nested collapsible groups with optional boundaries, persistent concept notes and source links.
 - Reviewed text/Markdown, JSON and legacy OSG import; a read-only legacy database exporter produces reviewable bulk-import bundles. JSON, SVG, PNG, JPEG and Markdown export remain supported.
 - Named-account shared editing on one server, with owner-controlled invitations/revocation, revision checks and conflict recovery. Public visibility alone stays read-only.
-- **Pages**: a board can hold up to 30 canvases, turned like a book (arrows or Page Up/Down) or opened from a page list. Owners and editors can hide pages from viewers; the server never sends a hidden page to a viewer unless they open that page's own link.
+- [Page-local 3D models](MODELS-3D.md) with editable solids, reviewed generation, assemblies, measurements, extrusion and cuts, linked dimensions, joint playback, STL and DXF exchange, GLB export and material estimates.
+- A board can hold up to 30 **pages**. Flip through them with the arrows or Page Up/Down, or open the page list. Owners and editors can duplicate pages in one undoable edit and hide pages from viewers. Viewers receive a hidden page only through its own link.
 - **Anyone with the link**: a board can be opened read-only by anyone with its link, without an account, and without being listed: the live canvas of each page, the process player and the concepts. Public boards are also listed for every account on the server.
 - Pages throughout: chat can answer on a new page, MCP agents read and edit any page and manage pages, exports and the collection walkthrough cover every page, and comparison works page by page.
 - Board/revision comparison, reusable templates and four no-call examples. Validated draft concepts appear as supported CLI output arrives, before full graph review.

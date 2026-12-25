@@ -253,6 +253,42 @@ Open views connected to the same API synchronize saved changes. Unsaved work als
 has account-scoped browser recovery. This is local persistence, not hosted cloud
 backup. See [persistence details](PERSISTENCE.md).
 
+### Review unsaved changes
+
+When a tab closes before a save finishes, reopening Opsis in the same account may show
+**Review unsaved changes**. Expand a difference to compare the saved and local values side by
+side. On a phone they stack vertically. The counts above them show how many undo and redo
+steps each version has.
+
+- **Resume editing** continues on the original board when its saved revision still matches
+  yours, or when the first save never reached the server.
+- **Recover as separate copy** gives your edits and history a private board of their own.
+  Use this when another person changed the board or you lost access to the original.
+- **Use saved version** asks you to confirm before it discards local edits and their history.
+  Choose **Cancel** to keep comparing.
+
+If the service is unavailable, Opsis labels the last snapshot on this device. Choose
+**Check again** after reconnecting, or recover a separate copy and wait for **Saved**.
+
+### Favorite boards
+
+In **Manage boards**, select the star beside one of your boards, a public board or an
+editing invitation. Select it again to remove the favorite. Use **Favorites only** in
+**My boards** with your existing search, collection and tag filters.
+
+**Home → Favorite boards** shows the six most recently starred boards first. Choose
+**Show all** for the rest. Your account can keep up to 100 favorites on the same server.
+Stars are private and leave the board's revision and permissions unchanged. Home only
+shows favorites in your current listings. Archived boards, deleted boards and boards
+that are no longer shared with you disappear from Home when the lists reload.
+
+## Build a model
+
+Choose **Model** on a page and enter **Build a table** with **Demo · local**.
+Inspect the preview and choose **Apply model**. Switch between Model and Canvas
+to work on the same page. See the [3D guide](MODELS-3D.md) for measurements,
+solid operations, mechanisms and CAD files.
+
 ## Reuse a template
 
 1. Open **Manage boards → My boards**.
@@ -312,6 +348,10 @@ scale are shared by every page.
 
 - **Add page** in the canvas's bottom-right corner turns a one-page board into a book and
   opens the new page after the current one.
+- **Duplicate page** beside **Add page** copies a single canvas. For a book, open the page
+  list and choose **Duplicate page** on the row you want. The copy opens immediately after its
+  source with its own link. It retains the drawings, connections, notes, footnotes and hidden
+  status. Try a change on the copy without editing the original. **Undo** reverses duplication.
 - Turn pages with the arrows beside the page number, or press **Page Down** and **Page Up**.
 - Open the page list (the page number and title) to go to any page. Owners and editors can
   also rename a page (click its name and type), reorder and delete pages there.

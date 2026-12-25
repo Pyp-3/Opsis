@@ -1,8 +1,36 @@
 # Opsis goals
 
-Last reviewed: 2026-12-25.
+Last reviewed: 2026-12-26.
 
 ## Current delivery
+
+**Recovery, page variants and favorites (2026-12-26).** The three ranked
+follow-ups were requested after the maintenance delivery. Compare interrupted
+edits before autosave, duplicate a page with a fresh link and star boards privately.
+Initial reload tests exposed stale Saved feedback during debounce. A failing hook
+test now guards the receipt and three browser tests check the save before reload. The arrangement test also
+verifies the restored board and redo entry.
+
+**3D expansion (2026-12-26).** The later request for all six phases supersedes
+the earlier 2D-only scope. Model is a separate view of the same board page.
+It supports editable solids, reviewed construction, assembly measurements,
+parametric cuts and profiles, joint simulation and CAD exchange. See the
+[model guide](docs/MODELS-3D.md) and [decisions](docs/REFACTORING.md#library-and-model-decisions-2026-12-26).
+The geometry tests caught a seam in exported through-holes. A phone check caught
+a blocked sidebar after adding the fourth tab. Both have regression coverage.
+Remaining limits include faceted interchange, independent joints, concurrent
+favorite updates and browser recovery storage for large designs. Verification
+uses fake and demo providers. Other desktop platforms and live agents remain untested.
+
+All eight Model browser scenarios passed on Fastify and the packaged Linux
+host, including a delayed response and mesh reload. The [Tidewheel example](docs/examples/Tidewheel.json)
+also passed import, reload and playback on both. A hidden panel initially shared
+Chat's model selector label. The panel now identifies itself only while visible.
+Final Linux checks passed typechecking, 26 Rust tests, 703 Vitest tests on Node 26,
+Go vet and seven race-tested packages. All 104 browser cases passed on each host
+after the reload fixes. The packaged build, native integration and 30 hidden WebView
+checks passed, including rendered pixels and SQLite retention of the model with
+its diagram.
 
 **Workspace and host maintenance (2026-12-25).** Fixed hidden-selection deletion,
 the 1280 × 720 Play overlap, Node 26 test storage and unsupported Codex diagnostics.

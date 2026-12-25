@@ -28,6 +28,10 @@ examples before connecting an agent.
 - [Development instructions](../AGENTS.md): the authoritative guide for coding agents.
 - [Release workflow](RELEASES.md): versioning, packaging, and CI.
 
+## Modelling
+
+- [Build a 3D model](MODELS-3D.md) covers construction, review, simulation, measurements and CAD exchange.
+
 ## Project history
 
 [GOALS.md](../GOALS.md) records product direction. The dated [stress audit](QA-STRESS.md),

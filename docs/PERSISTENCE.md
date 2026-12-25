@@ -23,6 +23,21 @@ In **Manage boards**, each board has **Duplicate**, **Archive/Unarchive**, and
   open the original layout. The source board is unchanged. Historical revisions
   are owner-only, even for public boards.
 
+### Interrupted saves and private favorites
+
+The workspace checks this account's tab recovery snapshot against the last acknowledged
+snapshot before it starts autosave, polling or board-link navigation. If the edits already
+reached the server, the matching snapshot opens without prompting. Otherwise a
+[recovery review](USER-GUIDE.md#review-unsaved-changes) compares the current board with
+the local one. History is summarized by counts. Resuming still uses revision-checked saves.
+If the saved revision advanced, or the board disappeared, recovery uses a fresh private ID
+and retains the tab's undo and redo history. Ordinary live conflict handling stays in place.
+
+The validated `favorite-boards` account setting holds up to 100 unique board IDs. No titles
+or board content are copied into preferences. Each star change reads the latest setting
+before updating it. Simultaneous writes from different devices can still race. Favorites
+are absent from board exports and history. Archiving leaves the star in place for later.
+
 ### Collections
 
 Collections are private folders that group your own boards in **Manage boards →

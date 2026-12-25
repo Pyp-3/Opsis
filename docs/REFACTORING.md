@@ -237,3 +237,44 @@ demo diagrams and fake CLI runners. No live account is needed.
   empty placeholders. Removed only those, keeping shared selectors, the native
   limit workflows and historical documentation. Check both themes when changing
   neighboring rules.
+
+## Library and model decisions, 2026-12-26
+
+- **Recovery and receipts.** The tab can hold edits after the saved revision has
+  advanced. Mounting the editor first would let autosave race the comparison.
+  The recovery screen reads the current revision first and retains the local
+  history in a private copy on conflict. Legacy migration bypasses the screen.
+  Reload tests exposed a prior edit's Saved message during debounce. The status
+  now checks the acknowledged snapshot instead of relying on a timer.
+- **Page copies.** Editing a variation should leave its source and hidden link
+  untouched. A deep copy with a fresh page ID preserves page-local references,
+  unlike renumbering every concept. The shared operation reuses the existing
+  page limit and a single board history entry. Keep hidden status in future copies.
+- **Favorites.** Marking a board would expose a reader's choice and require write
+  access. A private account setting instead stores IDs intersected with current
+  listings. Concurrent settings updates can still race and unavailable boards
+  consume slots until the star can be removed.
+- **Page geometry.** A separate project database would duplicate permissions,
+  links, recovery and undo. The optional versioned page scene reuses these paths.
+  A lazy software renderer gives Chromium and WebKit the same picking rules
+  without a GPU dependency. Pixel and part caps bound work. Large histories
+  still compete with other board data for storage.
+- **Construction.** Running generated scripts would bypass validation. The same
+  bounded workflow on both hosts proposes declarative part changes, with one
+  repair and a preview tied to the original scene. Tests cover invalid geometry,
+  process failures and discard. Conversation context is transient to avoid mixing
+  model edits with diagram proposals.
+- **Assemblies and cuts.** Saving displaced vertices would change measurements
+  during playback. Compute transforms from the rest pose and store only the
+  parameters. Convex clipping keeps tool dimensions editable without a geometry
+  dependency. It excludes nested operations. Tests check shared and opposing
+  faces, drilled volume, derived dimensions and released drivers.
+- **Motion.** An incremental physics loop would drift during scrubbing. Analytical
+  joint motion evaluates pose and velocity at any time, with an explicit play
+  action. Independent joints can pass through other parts. The fixed frame and
+  slider tests protect travel and the saved rest pose.
+- **Exchange.** Unbounded imported geometry would multiply through undo history.
+  Store indexed, bounded mesh data and derive mass from signed tetrahedra. A
+  round-trip failure exposed unmatched edges at clipped faces. Stitch those
+  boundaries at export and normalize the poles. Check format samples again
+  after changing precision or winding. Faceted output is approximate.

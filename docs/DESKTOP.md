@@ -172,7 +172,7 @@ OPSIS_DATA_DIR="$(mktemp -d)" OPSIS_SPEECH=off ./output/desktop/opsis --smoke-te
 The last command creates a **hidden** Wails window on the current display and
 exits with a JSON report and failure exit code if checks fail. It verifies actual
 WebKit/React rendering, native account/session/board operations, NDJSON generation,
-SQLite saving, and a real Rust/WASM worker calculation. It requires an isolated
+SQLite saving, a rendered 3D solid alongside the saved diagram, and a real Rust/WASM worker calculation. It requires an isolated
 profile and speech disabled. In headless CI, use `xvfb-run -a env GDK_BACKEND=x11`
 before it. `--diagnose` checks the packaged runtime and local API without a window;
 use an isolated profile to avoid touching your normal account data.
