@@ -37,3 +37,25 @@ test('builds a solid, picks its surface, changes dimensions and restores the mod
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('model proposals are provisional until accepted, with conversational edits in one undo step', async ({
+  page,
+}) => {
+  await start(page);
+  const prompt = page.getByLabel('Ask for a 3D model');
+  await prompt.fill('Build a table');
+  await prompt.press('Enter');
+  await expect(page.getByRole('button', { name: 'Leg 4' })).toBeVisible();
+  expect(await read(page)).toBeFalsy();
+  await page.getByRole('button', { name: 'Apply model' }).click();
+  await expect.poll(async () => (await read(page))?.parts.length).toBe(5);
+  await prompt.fill('Make it 900 mm tall');
+  await prompt.press('Enter');
+  await page.getByRole('button', { name: 'Discard preview' }).click();
+  expect((await read(page)).parts[0].position[1]).toBe(735);
+  await prompt.press('Enter');
+  await page.getByRole('button', { name: 'Apply model' }).click();
+  await expect.poll(async () => (await read(page))?.parts[0].position[1]).toBe(885);
+  await page.getByRole('tabpanel', { name: 'Model' }).getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await read(page))?.parts[0].position[1]).toBe(735);
+});

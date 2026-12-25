@@ -197,3 +197,22 @@
     padding: 3px 7px;
   }
 }
+.model-assistant {
+  padding: 10px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.model-assistant p {
+  margin: 0 0 8px;
+}
+.model-assistant form {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.model-assistant form input {
+  flex: 1 1 180px;
+}
+.model-assistant form select {
+  max-width: 170px;
+}

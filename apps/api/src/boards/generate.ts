@@ -1,3 +1,4 @@
+import { generateModel } from './model.js';
 import { UnsupportedCodexVersion } from '../harness/version.js';
 import { modelSettingsProblem, preserveBoardLinks } from '@opsis/schema';
 import {
@@ -378,6 +379,14 @@ export async function generateBoard(
   const input = parsed.data;
   const problem = validateRequest(input, context.fullAccess);
   if (problem) return problem;
+  if (input.modelEdit) {
+    try {
+      return await generateModel(input, input.modelEdit, factory, context);
+    } catch (error) {
+      if (input.agent === 'demo') return outcome(400, { message: 'Could not prepare this model.' });
+      return generationFailure(error, input.agent, context.signal);
+    }
+  }
   if (input.agent === 'demo') return demoBoard(input, context);
   let prepared;
   try {

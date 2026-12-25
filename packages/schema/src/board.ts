@@ -1,4 +1,4 @@
-import { ModelSceneSchema } from './model-scene';
+import { ModelSceneSchema, PartIdSchema } from './model-scene';
 import { SketchEditsSchema } from './sketch-edits';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
@@ -322,6 +322,10 @@ export type BoardAttachment = z.infer<typeof BoardAttachmentSchema>;
 export const BoardRequestSchema = z
   .object({
     prompt: z.string().trim().min(1).max(4000),
+    modelEdit: z
+      .object({ scene: ModelSceneSchema, selected: PartIdSchema.optional() })
+      .strict()
+      .optional(),
     conversation: z.array(ConversationMessageSchema).max(CHAT_CONVERSATION_WINDOW).optional(),
     /** The chat thread's running notes, written by the agent on earlier turns. */
     memory: z.string().max(MAX_CHAT_MEMORY).optional(),

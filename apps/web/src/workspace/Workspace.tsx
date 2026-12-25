@@ -1409,7 +1409,8 @@ function BoardWorkspace({
             {canvasTab === 'model' && (
               <Suspense fallback={<p role="status">Opening model…</p>}>
                 <ModelWorkspace
-                  key={`${library.activeId}:${pageId}`}
+                  agents={{ boardId: library.activeId, provider, preferences: modelPreferences }}
+                  key={`${library.activeId}:${pageId}:${busy || playerOpen}`}
                   board={board}
                   editable={!busy && !playerOpen}
                   commit={commit}

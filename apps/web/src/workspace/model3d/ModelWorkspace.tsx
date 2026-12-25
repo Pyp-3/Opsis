@@ -12,17 +12,20 @@ import {
   type Vector3,
 } from '@opsis/schema';
 import { buildSolids } from './geometry';
+import { ModelAssistant, type ModelAgents } from './ModelAssistant';
 import { ModelViewport } from './ModelViewport';
 import './model.css';
 
 const empty: ModelScene = { version: 1, parts: [] };
 export function ModelWorkspace({
+  agents,
   board,
   editable,
   commit,
   undo,
   redo,
 }: {
+  agents: ModelAgents;
   board: BoardDocument | null;
   editable: boolean;
   commit: (next: BoardDocument) => void;
@@ -31,9 +34,12 @@ export function ModelWorkspace({
 }) {
   const scene = board?.model3d ?? empty;
   const [selection, select] = useState<string | null>(scene.parts[0]?.id ?? null);
-  const part = scene.parts.find((p) => p.id === selection);
+
   const [error, setError] = useState('');
-  const solids = useMemo(() => buildSolids(scene.parts), [scene]);
+  const [preview, setPreview] = useState<ModelScene | null>(null);
+  const visible = editable && preview ? preview : scene;
+  const part = visible.parts.find((p) => p.id === selection);
+  const solids = useMemo(() => buildSolids(visible.parts), [visible]);
   function change(next: ModelScene) {
     if (!editable) return;
     const checked = ModelSceneSchema.safeParse(next);
@@ -56,7 +62,7 @@ export function ModelWorkspace({
     <div className="model-workspace">
       <div className="model-main">
         <div className="model-bar">
-          {editable ? (
+          {editable && !preview ? (
             <>
               {(
                 [
@@ -82,20 +88,32 @@ export function ModelWorkspace({
               </button>
             </>
           ) : (
-            <span>View only</span>
+            <span>{editable ? 'Preview · changes are unsaved' : 'View only'}</span>
           )}
         </div>
         <ModelViewport solids={solids} selected={part?.id ?? null} select={select} />
+        {editable && (
+          <ModelAssistant
+            agents={agents}
+            scene={scene}
+            selected={part?.id ?? null}
+            preview={setPreview}
+            apply={(next) => {
+              change(next);
+              select(next.parts.find((p) => p.id === part?.id)?.id ?? next.parts[0]?.id ?? null);
+            }}
+          />
+        )}
       </div>
       <aside className="model-inspector" aria-label="Model properties">
         <h2>
           Parts{' '}
           <small>
-            {scene.parts.length} / {MAX_MODEL_PARTS}
+            {visible.parts.length} / {MAX_MODEL_PARTS}
           </small>
         </h2>
         <div className="model-parts">
-          {scene.parts.map((p) => (
+          {visible.parts.map((p) => (
             <button key={p.id} aria-pressed={p.id === part?.id} onClick={() => select(p.id)}>
               <span style={{ background: p.color }} />
               {p.name}
@@ -104,7 +122,7 @@ export function ModelWorkspace({
         </div>
         {error && <p role="alert">{error}</p>}
         {part && (
-          <fieldset key={part.id} disabled={!editable}>
+          <fieldset key={part.id} disabled={!editable || !!preview}>
             <legend>Part properties</legend>
             <label>
               Name
@@ -172,7 +190,7 @@ export function ModelWorkspace({
                 ))}
               </div>
             ))}
-            {editable && (
+            {editable && !preview && (
               <button
                 onClick={() =>
                   change({ ...scene, parts: scene.parts.filter((p) => p.id !== part.id) })
