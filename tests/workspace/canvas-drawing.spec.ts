@@ -131,6 +131,11 @@ test('draws blueprint shapes beside the diagram, saves them and attaches one to 
   await page.mouse.up();
   await expect.poll(async () => (await rect.boundingBox())!.x).toBeGreaterThan(rectBefore.x + 60);
 
+  // Verify the drag reached the server before testing an ordinary reload. A reload
+  // during the debounce opens the interrupted-save review covered in recovery.spec.
+  await expect
+    .poll(async () => (await savedBoard(page)).positions[concept.id]!.x)
+    .toBeGreaterThan(before.positions[concept.id]!.x);
   // Drawings survive a reload; an eraser sweep removes what it crosses.
   await page.reload();
   await expect(page.locator('.drawing-layer [data-drawing]')).toHaveCount(4);
