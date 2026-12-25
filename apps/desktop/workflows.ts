@@ -9,7 +9,7 @@ import { harnessArguments } from '../api/src/harness/arguments';
 import { extractHarnessResult } from '../api/src/harness/envelope';
 import { codexOutput, codexOutputSchema } from '../api/src/harness/codex-schema';
 import { progressReader } from '../api/src/harness/progress';
-import { parseVersion } from '../api/src/harness/version';
+import { parseVersion, UnsupportedCodexVersion } from '../api/src/harness/version';
 import { limitCheck, limitsFromCheckOutput } from '../api/src/harness/limits';
 import { withNativeSession, type SessionStore } from '../api/src/harness/sessions';
 import type { BoardClientFactory } from '../api/src/boards/client';
@@ -197,11 +197,14 @@ export async function agents(): Promise<string> {
     try {
       await factory(id);
       agents.push({ id, available: true, detail: 'CLI ready · account access unverified' });
-    } catch {
+    } catch (error) {
       agents.push({
         id,
         available: false,
-        detail: `Unavailable · check ${id} installation and version`,
+        detail:
+          error instanceof UnsupportedCodexVersion
+            ? error.detail
+            : `Unavailable · check ${id} installation and version`,
       });
     }
   }

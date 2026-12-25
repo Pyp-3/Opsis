@@ -1,3 +1,4 @@
+import { UnsupportedCodexVersion } from '../harness/version.js';
 import { modelSettingsProblem } from '@opsis/schema';
 import {
   IllustrateRequestSchema,
@@ -121,6 +122,7 @@ export async function illustrateBoard(
     });
   } catch (caughtError) {
     const error = signal.aborted ? harnessAbortError(signal) : caughtError;
+    if (error instanceof UnsupportedCodexVersion) return outcome(502, { message: error.detail });
     if (error instanceof HarnessError && error.code.startsWith('provider_'))
       return outcome(502, { message: error.message });
     if (error instanceof HarnessError && error.code === 'harness_request_limit')

@@ -1,3 +1,4 @@
+import { UnsupportedCodexVersion } from '../harness/version.js';
 import { modelSettingsProblem, preserveBoardLinks } from '@opsis/schema';
 import {
   BoardTurnSchema,
@@ -587,6 +588,7 @@ export async function generateBoard(
     // Some providers reduce AbortSignal reasons to a generic cancellation. The host's
     // total request deadline still wins, including while repairing invalid output.
     const error = signal.aborted ? harnessAbortError(signal) : caughtError;
+    if (error instanceof UnsupportedCodexVersion) return outcome(502, { message: error.detail });
     if (error instanceof HarnessError && error.code === 'harness_request_limit')
       return outcome(400, {
         message:

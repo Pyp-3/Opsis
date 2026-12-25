@@ -1,3 +1,4 @@
+import { UnsupportedCodexVersion } from './harness/version.js';
 import { checkAgent } from './boards/check-agent.js';
 import type { FastifyInstance } from 'fastify';
 import { localBoardClient, type BoardClientFactory } from './boards/client.js';
@@ -34,11 +35,14 @@ export function registerBoardRoutes(
           try {
             await factory(id);
             return { id, available: true, detail: 'CLI ready · account access unverified' };
-          } catch {
+          } catch (error) {
             return {
               id,
               available: false,
-              detail: `Unavailable · check ${id} installation and version`,
+              detail:
+                error instanceof UnsupportedCodexVersion
+                  ? error.detail
+                  : `Unavailable · check ${id} installation and version`,
             };
           }
         }),

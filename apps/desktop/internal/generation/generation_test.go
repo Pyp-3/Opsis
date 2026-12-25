@@ -267,3 +267,31 @@ func TestNativeWorkflowStreamsTheDemoSketchWithPacing(t *testing.T) {
 		t.Fatalf("drawings were not paced: %v", at)
 	}
 }
+
+type unsupportedRunner struct{ t *testing.T }
+
+func (f unsupportedRunner) Run(_ context.Context, request harness.Request, _ func(string)) (string, error) {
+	if len(request.Args) != 1 || request.Args[0] != "--version" {
+		f.t.Fatal("unexpected completion")
+	}
+	return "codex-cli 0.163.4 private-output", nil
+}
+
+func TestUnsupportedCodexVersion(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "codex"+executableSuffix)
+	if err := os.WriteFile(file, []byte("fake"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OPSIS_CODEX_BIN", file)
+	t.Setenv("OPSIS_CLAUDE_BIN", file+".missing")
+	engine := engineFor(t, unsupportedRunner{t})
+	agents, err := engine.Agents(context.Background())
+	const want = "Unsupported Codex CLI 0.163.4. Supported versions are 0.156.x, 0.157.x, 0.159.x, 0.162.x."
+	if err != nil || !strings.Contains(string(agents), want) || strings.Contains(string(agents), "private-output") {
+		t.Fatalf("readiness: %s %v", agents, err)
+	}
+	result := request(t, engine, map[string]any{"prompt": "Explain email", "agent": "codex"})
+	if result.Status != 502 || !strings.Contains(string(result.Body), want) {
+		t.Fatalf("generation: %s", result.Body)
+	}
+}

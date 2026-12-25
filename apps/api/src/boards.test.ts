@@ -10,6 +10,7 @@ import {
 import { signIn } from './test-session.js';
 import { buildApp } from './app.js';
 import type { FastifyInstance } from 'fastify';
+import { parseVersion } from './harness/version.js';
 import { HarnessError } from './harness/errors.js';
 
 const apps: FastifyInstance[] = [];
@@ -252,6 +253,28 @@ describe('2D board API', () => {
     expect(result.json().changes).toContain('Change concept: incoming');
     expect(complete).toHaveBeenCalledTimes(1);
     expect(result.json().candidate).toEqual(output);
+  });
+  it('reports only the unsupported Codex version and accepted series on readiness and check', async () => {
+    const { app, factory } = setup();
+    factory.mockImplementation(async () => {
+      parseVersion('codex', 'codex-cli 0.163.4 private-output');
+      throw new Error('unsupported version accepted');
+    });
+    const expected =
+      'Unsupported Codex CLI 0.163.4. Supported versions are 0.156.x, 0.157.x, 0.159.x, 0.162.x.';
+    const agents = (await app.inject('/v1/agents')).json();
+    expect(agents.find((item: { id: string }) => item.id === 'codex')).toEqual({
+      id: 'codex',
+      available: false,
+      detail: expected,
+    });
+    const check = await app.inject({
+      method: 'POST',
+      url: '/v1/boards/check-agent',
+      payload: { agent: 'codex', settings: { model: 'gpt-6-luna', effort: 'low' } },
+    });
+    expect(check.statusCode).toBe(400);
+    expect(check.json().message).toBe(expected);
   });
   it('caches concurrent readiness probes for 30 seconds, including unavailable clients', async () => {
     const { app, factory } = setup();

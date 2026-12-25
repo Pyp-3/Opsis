@@ -1,3 +1,4 @@
+import { UnsupportedCodexVersion } from '../harness/version.js';
 import { z } from 'zod';
 import { BoardModelSettingsSchema, ProviderAgentSchema, modelSettingsProblem } from '@opsis/schema';
 import type { BoardClientFactory } from './client';
@@ -22,6 +23,7 @@ export async function checkAgent(body: unknown, factory: BoardClientFactory) {
           : 'CLI executable and version are ready. Account login, model access and remaining quota are not verified by this no-call check.',
     });
   } catch (error) {
+    if (error instanceof UnsupportedCodexVersion) return outcome(400, { message: error.detail });
     return outcome(400, {
       message:
         settings.connection === 'api'
