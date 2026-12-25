@@ -25,10 +25,13 @@ export function writeRecovery(value: unknown) {
   }
   if (!saved) throw new Error('Browser recovery storage is full or unavailable.');
 }
-export type RecoveryEntry = z.infer<typeof BoardEntrySchema> & { error: string };
+export type RecoveryEntry = z.infer<typeof BoardEntrySchema> & {
+  error: string;
+  legacyImport?: true;
+};
 
 export function needsRecoveryReview(entry: RecoveryEntry) {
-  if (entry.error || entry.access === 'viewer') return false;
+  if (entry.error || entry.legacyImport || entry.access === 'viewer') return false;
   const { board, past, future } = entry.snapshot;
   if (!entry.revision) return !!board || !!past.length || !!future.length;
   // A freshly opened board can have a revision but no separate baseline yet.
@@ -41,11 +44,14 @@ export function restoreLibrary(): RecoveryEntry {
   try {
     const raw = sessionStorage.getItem(RECOVERY) ?? localStorage.getItem(RECOVERY);
     if (raw) return { ...BoardEntrySchema.parse(JSON.parse(raw)), error: '' };
+    // Importing a pre-library board starts a new save, not an interrupted one.
+    // A signed-in account must never adopt another browser user's legacy board.
+    const board = scoped ? null : restoreBoard();
     return {
       id: crypto.randomUUID(),
       revision: 0,
-      // The pre-library browser board belongs to whoever used this browser before accounts.
-      snapshot: { board: scoped ? null : restoreBoard(), past: [], future: [] } as BoardSnapshot,
+      ...(board ? { legacyImport: true as const } : {}),
+      snapshot: { board, past: [], future: [] },
       error: '',
     };
   } catch {

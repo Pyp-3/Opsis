@@ -73,3 +73,13 @@ it('reviews interrupted first saves and changed history, excluding clean boards 
   expect(needsRecoveryReview(dirty)).toBe(true);
   expect(needsRecoveryReview({ ...dirty, access: 'viewer' })).toBe(false);
 });
+
+it('imports a legacy board directly but reviews an interrupted first library save', async () => {
+  const { restoreLibrary, writeRecovery, needsRecoveryReview } = await import('./board-recovery');
+  localStorage.setItem('opsis:board:v2', JSON.stringify(snapshot.board));
+  const initial = restoreLibrary();
+  expect(initial.snapshot.board?.title).toBe(snapshot.board?.title);
+  expect(needsRecoveryReview(initial)).toBe(false);
+  writeRecovery({ id: initial.id, snapshot: initial.snapshot, revision: 0 });
+  expect(needsRecoveryReview(restoreLibrary())).toBe(true);
+});
