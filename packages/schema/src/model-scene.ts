@@ -25,12 +25,53 @@ export const ProfileSchema = z
       }),
     'Use 3–32 convex corners in counterclockwise order.',
   );
+export const MAX_MESH_FACES = 1024;
+const index = z.number().int().nonnegative();
+const MeshSchema = z
+  .object({
+    vertices: z
+      .array(vector(z.number().finite().min(-1).max(1)))
+      .min(4)
+      .max(MAX_MESH_FACES),
+    faces: z.array(vector(index)).min(4).max(MAX_MESH_FACES),
+  })
+  .strict()
+  .refine(({ vertices, faces }) => {
+    const edges = new Set<number>();
+    let volume = 0;
+    for (const [a, b, c] of faces) {
+      const u = vertices[a],
+        v = vertices[b],
+        w = vertices[c];
+      if (!u || !v || !w || a === b || b === c || c === a) return false;
+      for (const edge of [
+        a * vertices.length + b,
+        b * vertices.length + c,
+        c * vertices.length + a,
+      ]) {
+        if (edges.has(edge)) return false;
+        edges.add(edge);
+      }
+      const [x, y, z] = u;
+      const nx = (v[1] - y) * (w[2] - z) - (v[2] - z) * (w[1] - y);
+      const ny = (v[2] - z) * (w[0] - x) - (v[0] - x) * (w[2] - z);
+      const nz = (v[0] - x) * (w[1] - y) - (v[1] - y) * (w[0] - x);
+      if (Math.hypot(nx, ny, nz) < 1e-12) return false;
+      volume += x * nx + y * ny + z * nz;
+    }
+    return (
+      volume > 0 &&
+      [...edges].every((e) =>
+        edges.has((e % vertices.length) * vertices.length + Math.floor(e / vertices.length)),
+      )
+    );
+  }, 'The mesh needs closed, consistently outward faces.');
 const axis = z.enum(['X', 'Y', 'Z']);
 export const ModelPartSchema = z
   .object({
     id: PartIdSchema,
     name: z.string().trim().min(1).max(64),
-    shape: z.enum(['box', 'cylinder', 'sphere', 'extrusion']),
+    shape: z.enum(['box', 'cylinder', 'sphere', 'extrusion', 'mesh']),
     joint: z
       .object({
         kind: z.enum(['hinge', 'slider', 'motor', 'spring']),
@@ -41,6 +82,7 @@ export const ModelPartSchema = z
       })
       .strict()
       .optional(),
+    mesh: MeshSchema.optional(),
     profile: ProfileSchema.optional(),
     operation: z
       .object({ kind: z.enum(['subtract', 'intersect']), tool: PartIdSchema })
@@ -67,13 +109,28 @@ export const ModelSceneSchema = z
   })
   .strict()
   .superRefine(({ parts }, ctx) => {
+    if (parts.reduce((count, p) => count + (p.mesh?.faces.length ?? 0), 0) > MAX_MESH_FACES)
+      ctx.addIssue({ code: 'custom', message: 'The scene exceeds the imported triangle limit.' });
     const tools = new Set<string>();
     for (const part of parts) {
+      if ((part.shape === 'mesh') !== !!part.mesh)
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Only a mesh part can contain imported triangles.',
+        });
       if ((part.shape === 'extrusion') !== !!part.profile)
         ctx.addIssue({ code: 'custom', message: 'Only extrusions require a profile.' });
       if (part.operation) {
         const tool = parts.find((p) => p.id === part.operation?.tool);
-        if (!tool || tool === part || tool.joint || tool.operation || tools.has(tool.id))
+        if (
+          !tool ||
+          part.mesh ||
+          tool.mesh ||
+          tool === part ||
+          tool.joint ||
+          tool.operation ||
+          tools.has(tool.id)
+        )
           ctx.addIssue({ code: 'custom', message: 'Choose a distinct, unused tool for each cut.' });
         tools.add(part.operation.tool);
       }
@@ -95,7 +152,11 @@ export const ModelSceneSchema = z
   });
 export type ModelScene = z.infer<typeof ModelSceneSchema>;
 
-export function modelPart(id: string, shape: ModelPart['shape'], index: number): ModelPart {
+export function modelPart(
+  id: string,
+  shape: Exclude<ModelPart['shape'], 'mesh'>,
+  index: number,
+): ModelPart {
   return {
     id,
     shape,

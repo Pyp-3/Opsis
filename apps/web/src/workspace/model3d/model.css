@@ -254,3 +254,20 @@
   flex: 1 1 90px;
   accent-color: var(--accent);
 }
+.model-engineering {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  padding: 8px;
+  margin-bottom: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.model-engineering section {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.model-engineering .model-stack {
+  grid-template-columns: minmax(0, 1fr);
+}

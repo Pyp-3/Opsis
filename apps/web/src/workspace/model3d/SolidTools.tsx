@@ -16,6 +16,8 @@ export function SolidTools({
   const cutters = parts.filter(
     (p) =>
       p.id !== part.id &&
+      !part.mesh &&
+      !p.mesh &&
       !p.operation &&
       !p.joint &&
       !parts.some((base) => base.id !== part.id && base.operation?.tool === p.id),

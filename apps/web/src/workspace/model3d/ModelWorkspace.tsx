@@ -1,3 +1,4 @@
+import { EngineeringPanel } from './EngineeringPanel';
 import { buildSolids } from './solids';
 import { useMemo, useState } from 'react';
 import { SolidTools } from './SolidTools';
@@ -5,6 +6,7 @@ import { Pentagon, Box, Cylinder, Orbit, Trash2 } from 'lucide-react';
 import {
   createEmptyBoard,
   MAX_MODEL_PARTS,
+  MAX_MESH_FACES,
   ModelSceneSchema,
   modelPart,
   removeModelPart,
@@ -132,6 +134,14 @@ export function ModelWorkspace({
         )}
       </div>
       <aside className="model-inspector" aria-label="Model properties">
+        <EngineeringPanel
+          solids={solids}
+          selected={part?.id ?? null}
+          add={editable && !preview && visible.parts.length < MAX_MODEL_PARTS ? update : null}
+          remaining={
+            MAX_MESH_FACES - visible.parts.reduce((n, p) => n + (p.mesh?.faces.length ?? 0), 0)
+          }
+        />
         <h2>
           Parts{' '}
           <small>

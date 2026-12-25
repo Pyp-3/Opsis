@@ -49,6 +49,10 @@ export function primitive(part: ModelPart): Triangle[] {
   function quad(a: V, b: V, c: V, d: V) {
     faces.push([a, b, c], [a, c, d]);
   }
+  if (part.mesh) {
+    const points = part.mesh.vertices.map((v) => point(...v));
+    return part.mesh.faces.map(([a, b, c]) => [points[a]!, points[b]!, points[c]!]);
+  }
   if (part.profile) {
     const xs = part.profile.map(([x]) => x),
       ys = part.profile.map(([, y]) => y);

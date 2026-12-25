@@ -130,3 +130,36 @@ test('scrubs and plays a saved slider without changing its rest pose', async ({ 
   await expect(time).toHaveValue('0');
   await expect(panel.getByText('Play motion')).toBeVisible();
 });
+
+test('exports parts and geometry, reviews a closed STL and restores the imported mesh', async ({
+  page,
+}) => {
+  await start(page);
+  const panel = page.getByRole('tabpanel', { name: 'Model' });
+  await panel.getByText('Add box').click();
+  await panel.getByRole('combobox', { name: 'Material' }).selectOption('steel');
+  await panel.getByText('Engineering & CAD').click();
+  await expect(panel.getByText('Total mass · 7.85 kg')).toBeVisible();
+  async function save(name: string) {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      panel.getByRole('button', { name, exact: true }).click(),
+    ]);
+    expect(file.suggestedFilename()).toMatch(
+      new RegExp('\\.' + name.split(' ').at(-1)!.toLowerCase() + '$'),
+    );
+    return file.path();
+  }
+  await save('Parts CSV');
+  await save('DXF');
+  await save('GLB');
+  const path = await save('STL');
+  await panel.getByLabel('Import STL or DXF').setInputFiles(path);
+  await expect(panel.getByText(/16 triangles · 100 × 100 × 100 mm/)).toBeVisible();
+  await expect(panel.getByText('1 / 64')).toBeVisible();
+  await panel.getByRole('button', { name: 'Add mesh' }).click();
+  await expect.poll(async () => (await read(page))?.parts[1]?.mesh?.faces.length).toBe(16);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Model', exact: true }).click();
+  await expect(panel.getByText('2 / 64')).toBeVisible();
+});
