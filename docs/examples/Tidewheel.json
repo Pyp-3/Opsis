@@ -1,0 +1,451 @@
+{
+  "title": "Tidewheel · kinetic study",
+  "description": "Open Model and choose Play motion. The rotor turns once every six seconds.",
+  "nodes": [],
+  "edges": [],
+  "version": 2,
+  "positions": {},
+  "agent": "demo",
+  "info": {
+    "text": "Eight vanes move around a common spindle. Choose Model and Play motion, then pause and drag the timeline. At 1.5 seconds the wheel has turned a quarter revolution. The stand remains fixed.\n\nUnder Parts, change the Z thickness of Vane 1 to drive all eight vanes. Use Explode to study the order of the covers. Return it to zero to watch the assembled motion.\n\nThis is a visual mechanism study. Contact, load and bearing clearance have not been simulated."
+  },
+  "model3d": {
+    "version": 1,
+    "parts": [
+      {
+        "id": "base",
+        "name": "Plinth",
+        "shape": "box",
+        "size": [170, 14, 108],
+        "position": [0, 7, 0],
+        "rotation": [0, 0, 0],
+        "assembly": "Stand",
+        "material": "aluminum",
+        "color": "#254660"
+      },
+      {
+        "id": "trim",
+        "name": "Gold trim",
+        "shape": "box",
+        "size": [162, 3, 100],
+        "position": [0, 15.5, 0],
+        "rotation": [0, 0, 0],
+        "assembly": "Stand",
+        "material": "aluminum",
+        "color": "#f1a844"
+      },
+      {
+        "id": "pad",
+        "name": "Base plate",
+        "shape": "box",
+        "size": [156, 7, 94],
+        "position": [0, 20.5, 0],
+        "rotation": [0, 0, 0],
+        "assembly": "Stand",
+        "material": "aluminum",
+        "color": "#337aa4"
+      },
+      {
+        "id": "stand",
+        "name": "Support",
+        "shape": "extrusion",
+        "profile": [
+          [0, 0],
+          [66, 0],
+          [50, 136],
+          [16, 136]
+        ],
+        "size": [66, 136, 26],
+        "position": [0, 92, -26],
+        "rotation": [0, 0, 0],
+        "assembly": "Stand",
+        "material": "aluminum",
+        "color": "#f8f0cf"
+      },
+      {
+        "id": "drum",
+        "name": "Bearing housing",
+        "shape": "cylinder",
+        "size": [54, 38, 54],
+        "position": [0, 160, -26],
+        "rotation": [90, 0, 0],
+        "assembly": "Stand",
+        "material": "aluminum",
+        "color": "#254660"
+      },
+      {
+        "id": "cap",
+        "name": "Bearing cover",
+        "shape": "cylinder",
+        "size": [44, 7, 44],
+        "position": [0, 160, -3.5],
+        "rotation": [90, 0, 0],
+        "assembly": "Stand",
+        "material": "aluminum",
+        "color": "#f1a844"
+      },
+      {
+        "id": "pin",
+        "name": "Spindle",
+        "shape": "cylinder",
+        "size": [14, 37, 14],
+        "position": [0, 160, 18.5],
+        "rotation": [90, 0, 0],
+        "assembly": "Stand",
+        "material": "steel",
+        "color": "#254660"
+      },
+      {
+        "id": "hub",
+        "name": "Hub",
+        "shape": "cylinder",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [0, 0, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "size": [54, 10, 54],
+        "position": [0, 160, 9],
+        "rotation": [90, 0, 0],
+        "assembly": "Rotor",
+        "material": "aluminum",
+        "color": "#337aa4"
+      },
+      {
+        "id": "blade0",
+        "name": "Vane 1",
+        "shape": "extrusion",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [8.043376664739734, -65.50804600832726, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "profile": [
+          [18, 0],
+          [29, 0],
+          [47, 73],
+          [40, 99],
+          [0, 86]
+        ],
+        "size": [47, 99, 8],
+        "position": [-8.043376664739734, 225.50804600832726, 18],
+        "rotation": [0, 0, 7],
+        "assembly": "Rotor",
+        "material": "PLA",
+        "color": "#52d0c2"
+      },
+      {
+        "id": "blade1",
+        "name": "Vane 2",
+        "shape": "extrusion",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [52.008709738043656, -40.633657371493456, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "profile": [
+          [18, 0],
+          [29, 0],
+          [47, 73],
+          [40, 99],
+          [0, 86]
+        ],
+        "link": {
+          "source": "blade0",
+          "axis": "Z",
+          "ratio": 1
+        },
+        "size": [47, 99, 8],
+        "position": [-52.008709738043656, 200.63365737149346, 18],
+        "rotation": [0, 0, 52],
+        "assembly": "Rotor",
+        "material": "PLA",
+        "color": "#52d0c2"
+      },
+      {
+        "id": "blade2",
+        "name": "Vane 3",
+        "shape": "extrusion",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [65.50804600832726, 8.043376664739725, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "profile": [
+          [18, 0],
+          [29, 0],
+          [47, 73],
+          [40, 99],
+          [0, 86]
+        ],
+        "link": {
+          "source": "blade0",
+          "axis": "Z",
+          "ratio": 1
+        },
+        "size": [47, 99, 8],
+        "position": [-65.50804600832726, 151.95662333526028, 18],
+        "rotation": [0, 0, 97],
+        "assembly": "Rotor",
+        "material": "PLA",
+        "color": "#2e97ac"
+      },
+      {
+        "id": "blade3",
+        "name": "Vane 4",
+        "shape": "extrusion",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [40.633657371493456, 52.00870973804365, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "profile": [
+          [18, 0],
+          [29, 0],
+          [47, 73],
+          [40, 99],
+          [0, 86]
+        ],
+        "link": {
+          "source": "blade0",
+          "axis": "Z",
+          "ratio": 1
+        },
+        "size": [47, 99, 8],
+        "position": [-40.633657371493456, 107.99129026195635, 18],
+        "rotation": [0, 0, 142],
+        "assembly": "Rotor",
+        "material": "PLA",
+        "color": "#2e97ac"
+      },
+      {
+        "id": "blade4",
+        "name": "Vane 5",
+        "shape": "extrusion",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [-8.043376664739752, 65.50804600832726, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "profile": [
+          [18, 0],
+          [29, 0],
+          [47, 73],
+          [40, 99],
+          [0, 86]
+        ],
+        "link": {
+          "source": "blade0",
+          "axis": "Z",
+          "ratio": 1
+        },
+        "size": [47, 99, 8],
+        "position": [8.043376664739752, 94.49195399167274, 18],
+        "rotation": [0, 0, 187],
+        "assembly": "Rotor",
+        "material": "PLA",
+        "color": "#e8a248"
+      },
+      {
+        "id": "blade5",
+        "name": "Vane 6",
+        "shape": "extrusion",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [-52.00870973804366, 40.63365737149343, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "profile": [
+          [18, 0],
+          [29, 0],
+          [47, 73],
+          [40, 99],
+          [0, 86]
+        ],
+        "link": {
+          "source": "blade0",
+          "axis": "Z",
+          "ratio": 1
+        },
+        "size": [47, 99, 8],
+        "position": [52.00870973804366, 119.36634262850657, 18],
+        "rotation": [0, 0, 232],
+        "assembly": "Rotor",
+        "material": "PLA",
+        "color": "#e8a248"
+      },
+      {
+        "id": "blade6",
+        "name": "Vane 7",
+        "shape": "extrusion",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [-65.50804600832726, -8.043376664739753, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "profile": [
+          [18, 0],
+          [29, 0],
+          [47, 73],
+          [40, 99],
+          [0, 86]
+        ],
+        "link": {
+          "source": "blade0",
+          "axis": "Z",
+          "ratio": 1
+        },
+        "size": [47, 99, 8],
+        "position": [65.50804600832726, 168.04337666473975, 18],
+        "rotation": [0, 0, 277],
+        "assembly": "Rotor",
+        "material": "PLA",
+        "color": "#f8d78f"
+      },
+      {
+        "id": "blade7",
+        "name": "Vane 8",
+        "shape": "extrusion",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [-40.633657371493484, -52.00870973804362, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "profile": [
+          [18, 0],
+          [29, 0],
+          [47, 73],
+          [40, 99],
+          [0, 86]
+        ],
+        "link": {
+          "source": "blade0",
+          "axis": "Z",
+          "ratio": 1
+        },
+        "size": [47, 99, 8],
+        "position": [40.633657371493484, 212.00870973804362, 18],
+        "rotation": [0, 0, 322],
+        "assembly": "Rotor",
+        "material": "PLA",
+        "color": "#f8d78f"
+      },
+      {
+        "id": "face",
+        "name": "Hub cover",
+        "shape": "cylinder",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [0, 0, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "size": [46, 8, 46],
+        "position": [0, 160, 26],
+        "rotation": [90, 0, 0],
+        "assembly": "Rotor",
+        "material": "aluminum",
+        "color": "#f1a844"
+      },
+      {
+        "id": "ring",
+        "name": "Inset",
+        "shape": "cylinder",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [0, 0, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "size": [32, 3, 32],
+        "position": [0, 160, 31.5],
+        "rotation": [90, 0, 0],
+        "assembly": "Rotor",
+        "material": "aluminum",
+        "color": "#254660"
+      },
+      {
+        "id": "button",
+        "name": "Center button",
+        "shape": "cylinder",
+        "joint": {
+          "kind": "motor",
+          "axis": "Z",
+          "pivot": [0, 0, 0],
+          "travel": 360,
+          "period": 6
+        },
+        "size": [16, 6, 16],
+        "position": [0, 160, 36],
+        "rotation": [90, 0, 0],
+        "assembly": "Rotor",
+        "material": "aluminum",
+        "color": "#f8f0cf"
+      },
+      {
+        "id": "bolt0-0",
+        "name": "Foot bolt 19",
+        "shape": "cylinder",
+        "size": [9, 3, 9],
+        "position": [-64, 25.5, -34],
+        "rotation": [0, 0, 0],
+        "assembly": "Stand",
+        "material": "steel",
+        "color": "#f1a844"
+      },
+      {
+        "id": "bolt0-68",
+        "name": "Foot bolt 20",
+        "shape": "cylinder",
+        "size": [9, 3, 9],
+        "position": [-64, 25.5, 34],
+        "rotation": [0, 0, 0],
+        "assembly": "Stand",
+        "material": "steel",
+        "color": "#f1a844"
+      },
+      {
+        "id": "bolt128-0",
+        "name": "Foot bolt 21",
+        "shape": "cylinder",
+        "size": [9, 3, 9],
+        "position": [64, 25.5, -34],
+        "rotation": [0, 0, 0],
+        "assembly": "Stand",
+        "material": "steel",
+        "color": "#f1a844"
+      },
+      {
+        "id": "bolt128-68",
+        "name": "Foot bolt 22",
+        "shape": "cylinder",
+        "size": [9, 3, 9],
+        "position": [64, 25.5, 34],
+        "rotation": [0, 0, 0],
+        "assembly": "Stand",
+        "material": "steel",
+        "color": "#f1a844"
+      }
+    ]
+  }
+}
