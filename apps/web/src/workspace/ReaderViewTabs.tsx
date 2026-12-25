@@ -44,9 +44,9 @@ export function ReaderViewTabs({
             const next =
               (index + (event.key === 'ArrowRight' ? 1 : -1) + views.length) % views.length;
             onView(views[next]!.id);
-            event.currentTarget.parentElement
-              ?.querySelectorAll<HTMLButtonElement>('[role=tab]')
-              [next]?.focus();
+            const tabs =
+              event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role=tab]');
+            tabs?.[next]?.focus();
           }}
         >
           <Icon size={15} aria-hidden />

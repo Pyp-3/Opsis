@@ -35,6 +35,8 @@ test('builds a solid, picks its surface, changes dimensions and restores the mod
   await page.getByRole('tab', { name: 'Model', exact: true }).click();
   await expect(panel.getByLabel('size X')).toHaveValue('240');
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Hide sidebar', exact: true }).click();
+  await expect(viewport).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

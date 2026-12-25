@@ -906,3 +906,58 @@ body.chat-docked .generation-review {
     font-size: 0;
   }
 }
+
+/* The board header shares the available width with a resizable sidebar.
+   Keep its toggle reachable when all four views and all five menus are present. */
+.workspace-header {
+  container: board-header / inline-size;
+  z-index: 20;
+}
+.workspace-header .header-breadcrumb {
+  min-width: 36px;
+}
+@container board-header (max-width: 960px) {
+  .workspace-tabs button {
+    padding-inline: 9px;
+  }
+  .workspace-tabs .tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container board-header (max-width: 790px) {
+  .header-actions :is(.button-label, .chevron),
+  .header-breadcrumb > :is(.crumb-root, svg),
+  .header-actions .save-status {
+    display: none;
+  }
+  .header-actions :is(.header-button, .header-menu > summary) {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+@media (max-width: 460px) {
+  .workspace-header {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .workspace-header .header-actions {
+    gap: 2px;
+  }
+  .workspace-header .workspace-tabs button {
+    padding-inline: 6px;
+  }
+  .workspace-header .header-breadcrumb h1 {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .workspace-header .header-actions :is(.header-button, .header-menu > summary) {
+    width: 26px;
+  }
+}
