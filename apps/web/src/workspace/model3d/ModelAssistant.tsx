@@ -1,14 +1,22 @@
+import { Paperclip } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   BOARD_PROVIDERS,
   PROVIDER_LABELS,
-  ModelSceneSchema,
+  MAX_MESH_FACES,
+  MAX_MODEL_PARTS,
+  ModelProposalSchema,
+  setModelPart,
+  type ModelPart,
   ReportedUsageSchema,
   type BoardAgent,
   type ConversationMessage,
   type ModelScene,
   type ReportedUsage,
 } from '@opsis/schema';
+import { ModelReview, type Review } from './ModelReview';
+import { readMeshFile } from './model-files';
+import type { Solid } from './geometry';
 import { apiFetch } from '../../app-url';
 import { agentResponse, STREAM_ACCEPT } from '../agentActivity';
 import type { ModelPreferences } from '../model-settings';
@@ -20,39 +28,63 @@ export type ModelAgents = {
   preferences: ModelPreferences;
   provider: ReturnType<typeof useProviderUsage>;
 };
-type Proposal = { base: ModelScene; scene: ModelScene; prompt: string; reply: string };
 
 export function ModelAssistant({
   agents,
   scene,
   selected,
-  preview,
+  proposal,
+  review,
+  solids,
   apply,
 }: {
   agents: ModelAgents;
   scene: ModelScene;
   selected: string | null;
-  preview: (next: ModelScene | null) => void;
-  apply: (next: ModelScene) => void;
+  proposal: Review | null;
+  review: (next: Review | null) => void;
+  solids: Solid[];
+  apply: (next: ModelScene, attached?: string) => void;
 }) {
   const [agent, setAgent] = useState<BoardAgent>('demo');
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [pending, setPending] = useState(false);
-  const [proposal, review] = useState<Proposal | null>(null);
+  const [attachment, attach] = useState<ModelPart | null>(null);
+  const [reading, setReading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const remaining =
+    MAX_MESH_FACES - scene.parts.reduce((n, p) => n + (p.mesh?.faces.length ?? 0), 0);
   const [error, report] = useState('');
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const { preferences, provider, boardId } = agents;
   const blocked = agent !== 'demo' && provider.statusOf(agent).blocked;
+  async function stage(file: File) {
+    setReading(true);
+    report('');
+    attach(null);
+    try {
+      attach(await readMeshFile(file, remaining));
+    } catch (reason) {
+      report(reason instanceof Error ? reason.message : 'Unable to open mesh.');
+    } finally {
+      setReading(false);
+    }
+  }
   async function generate() {
-    if (!prompt.trim() || request.current || blocked) return;
+    if (!prompt.trim() || request.current || reading || blocked) return;
     const controller = new AbortController();
     request.current = controller;
     setPending(true);
     report('');
     const usages: ReportedUsage[] = [];
     try {
+      if (
+        attachment &&
+        (scene.parts.length >= MAX_MODEL_PARTS || (attachment.mesh?.faces.length ?? 0) > remaining)
+      )
+        throw new Error('This attachment exceeds the remaining parts or triangles on the page.');
       const response = await apiFetch('/v1/boards/generate', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: STREAM_ACCEPT },
@@ -61,7 +93,13 @@ export function ModelAssistant({
           agent,
           prompt,
           conversation: messages.slice(-12),
-          modelEdit: { scene, selected: selected ?? undefined },
+          modelEdit: attachment
+            ? {
+                scene: setModelPart(scene, attachment),
+                selected: attachment.id,
+                attached: attachment.id,
+              }
+            : { scene, selected: selected ?? undefined },
           settings: agent === 'demo' ? undefined : preferences[agent],
         }),
       });
@@ -73,15 +111,9 @@ export function ModelAssistant({
       });
       if (controller.signal.aborted) return;
       if (!result.ok) throw new Error(String(result.body.message ?? 'Generation failed.'));
-      const next = ModelSceneSchema.parse(result.body.scene);
+      const next = ModelProposalSchema.parse(result.body);
       if (agent !== 'demo') provider.record(agent);
-      review({
-        base: scene,
-        scene: next,
-        prompt,
-        reply: String(result.body.reply ?? 'Model ready.').slice(0, 500),
-      });
-      preview(next);
+      review({ base: scene, prompt, ...next });
     } catch (reason) {
       if (!controller.signal.aborted)
         report(reason instanceof Error ? reason.message : 'Generation failed.');
@@ -94,46 +126,31 @@ export function ModelAssistant({
       }
     }
   }
-  const stale = proposal && proposal.base !== scene;
+  function accept(changed: boolean) {
+    if (!proposal || proposal.base !== scene) return;
+    if (changed) apply(proposal.scene, attachment?.id);
+    setMessages(
+      [
+        ...messages,
+        { role: 'user' as const, text: proposal.prompt },
+        { role: 'assistant' as const, text: proposal.reply },
+      ].slice(-12),
+    );
+    review(null);
+    setPrompt('');
+    attach(null);
+  }
   return (
     <div className="model-assistant">
       {error && <p role="alert">{error}</p>}
       {proposal ? (
-        <div role="region" aria-label="Model preview">
-          <p>
-            {stale ? 'The model changed during review. Discard and ask again.' : proposal.reply}
-          </p>
-          <div className="model-row">
-            <button
-              className="primary"
-              disabled={!!stale}
-              onClick={() => {
-                if (proposal.base !== scene) return;
-                apply(proposal.scene);
-                setMessages(
-                  [
-                    ...messages,
-                    { role: 'user' as const, text: proposal.prompt },
-                    { role: 'assistant' as const, text: proposal.reply },
-                  ].slice(-12),
-                );
-                preview(null);
-                review(null);
-                setPrompt('');
-              }}
-            >
-              Apply model
-            </button>
-            <button
-              onClick={() => {
-                review(null);
-                preview(null);
-              }}
-            >
-              Discard preview
-            </button>
-          </div>
-        </div>
+        <ModelReview
+          proposal={proposal}
+          solids={solids}
+          stale={proposal.base !== scene}
+          accept={accept}
+          discard={() => review(null)}
+        />
       ) : (
         <form
           onSubmit={(event) => {
@@ -141,6 +158,17 @@ export function ModelAssistant({
             void generate();
           }}
         >
+          {attachment && (
+            <div className="model-row model-attached">
+              <span>
+                {attachment.name} · {attachment.mesh?.faces.length} triangles ·{' '}
+                {attachment.size.map((n) => Number(n.toPrecision(6))).join(' × ')} mm
+              </span>
+              <button type="button" disabled={pending} onClick={() => attach(null)}>
+                Remove attachment
+              </button>
+            </div>
+          )}
           <select
             aria-label="Model assistant"
             disabled={pending}
@@ -160,8 +188,35 @@ export function ModelAssistant({
             ))}
           </select>
           <input
+            hidden
+            ref={fileInput}
+            type="file"
+            aria-label="Attach STL or DXF"
+            accept=".stl,.dxf"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void stage(file);
+            }}
+          />
+          <button
+            type="button"
+            aria-label="Choose STL or DXF"
+            title="Attach STL or 3DFACE DXF · mm"
+            disabled={pending || reading || !remaining || scene.parts.length >= MAX_MODEL_PARTS}
+            onClick={() => fileInput.current?.click()}
+          >
+            <Paperclip size={15} />
+          </button>
+          <input
             aria-label="Ask for a 3D model"
-            placeholder={messages.length ? 'Describe your next edit…' : 'Try “Build a table”'}
+            placeholder={
+              attachment
+                ? 'Try “Set steel and show mass”'
+                : messages.length
+                  ? 'Describe your next edit…'
+                  : 'Try “Build a hinged bracket”'
+            }
             maxLength={4000}
             value={prompt}
             disabled={pending}
@@ -172,7 +227,7 @@ export function ModelAssistant({
               Stop
             </button>
           ) : (
-            <button className="primary" disabled={!prompt.trim() || blocked}>
+            <button className="primary" disabled={!prompt.trim() || reading || blocked}>
               Preview model
             </button>
           )}

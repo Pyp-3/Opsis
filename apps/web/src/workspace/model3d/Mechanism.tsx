@@ -110,16 +110,18 @@ export function JointEditor({
 }
 
 export function Mechanism({
+  initialTime = 0,
   solids,
   selected,
   select,
 }: {
+  initialTime?: number | undefined;
   solids: Solid[];
   selected: string | null;
   select: (id: string | null) => void;
 }) {
   const [playing, play] = useState(false);
-  const [seconds, seek] = useState(0);
+  const [seconds, seek] = useState(initialTime);
   const movers = solids.filter((s) => s.part.joint);
   const moving = movers.find((s) => s.part.id === selected) ?? movers[0];
   const duration = simulationDuration(movers.map((s) => s.part));

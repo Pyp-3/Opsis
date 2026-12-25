@@ -225,3 +225,115 @@ test('a delayed model proposal cannot overwrite a newer edit or follow a reader 
   await expect(panel.getByRole('button', { name: 'Apply model' })).toHaveCount(0);
   await expect.poll(async () => (await read(page))?.parts.length).toBe(2);
 });
+
+async function propose(page: Page, text: string) {
+  const prompt = page.getByLabel('Ask for a 3D model');
+  await prompt.fill(text);
+  await prompt.press('Enter');
+  const review = page.getByRole('region', { name: 'Model preview' });
+  await expect(review).toBeVisible();
+  return review;
+}
+
+test('reviews a hinged extrusion, its linked bore and a calculated mass before moving the assembly', async ({
+  page,
+}) => {
+  await start(page);
+  const panel = page.getByRole('tabpanel', { name: 'Model' });
+  const review = await propose(page, 'Build a steel hinged bracket, simulate at 1 s and show mass');
+  await expect(review.getByText('2 part changes')).toBeVisible();
+  await expect(panel.getByText(/1.00 s · Bracket plate · 90.0 °/)).toBeVisible();
+  await expect(review.getByLabel('Local model calculations')).toContainText(/Mass · 0\.53\d+ kg/);
+  expect(await read(page)).toBeFalsy();
+  await review.getByText('Apply model').click();
+  await expect(panel.getByLabel('Simulation time')).toHaveValue('0');
+  await propose(page, 'Move assembly 40 mm X');
+  await review.getByText('Apply model').click();
+  await expect
+    .poll(async () =>
+      (await read(page))?.parts.map((part: { position: number[] }) => part.position[0]),
+    )
+    .toEqual([40, 40]);
+  await panel.getByRole('button', { name: 'Undo' }).click();
+  await expect
+    .poll(async () =>
+      (await read(page))?.parts.map((part: { position: number[] }) => part.position[0]),
+    )
+    .toEqual([0, 0]);
+  await propose(page, 'Set width to 160 mm');
+  await review.getByText('Apply model').click();
+  await expect.poll(async () => (await read(page))?.parts[0].size[0]).toBe(160);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Model', exact: true }).click();
+  await expect(panel.getByLabel('XY profile')).toHaveValue('0,0 120,0 120,60 100,80 20,80 0,60');
+  await expect(panel.getByRole('combobox', { name: 'Operation', exact: true })).toHaveValue(
+    'subtract',
+  );
+  await expect(panel.getByLabel('Joint type')).toHaveValue('hinge');
+  await expect(panel.getByRole('combobox', { name: 'Material', exact: true })).toHaveValue('steel');
+  await panel.getByRole('button', { name: 'Bore' }).click();
+  await expect(panel.getByLabel('size X')).toHaveValue('40');
+  await expect(panel.getByLabel('size X')).toBeDisabled();
+});
+
+test('calculates and exports on request without an edit, then stages an attached STL until accepted', async ({
+  page,
+}, testInfo) => {
+  await start(page);
+  const panel = page.getByRole('tabpanel', { name: 'Model' });
+  const review = await propose(page, 'Add a steel box');
+  await review.getByText('Apply model').click();
+  await expect.poll(async () => (await read(page))?.parts[0].material).toBe('steel');
+  const before = await read(page);
+  await propose(page, 'Show mass and export STL, GLB, DXF and CSV');
+  await expect(review.getByText('Mass · 7.85 kg')).toBeVisible();
+  await expect(review.getByText('Volume · 1000 cm³')).toBeVisible();
+  await expect(review.getByText('Apply model')).toHaveCount(0);
+  let path = '';
+  for (const format of ['CSV', 'DXF', 'GLB', 'STL']) {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      review.getByRole('button', { name: 'Save ' + format }).click(),
+    ]);
+    expect(file.suggestedFilename()).toMatch(new RegExp('\\.' + format.toLowerCase() + '$'));
+    path = testInfo.outputPath(file.suggestedFilename());
+    await file.saveAs(path);
+  }
+  await review.getByText('Done').click();
+  expect(await read(page)).toEqual(before);
+  await panel.getByLabel('Attach STL or DXF').setInputFiles(path);
+  await expect(panel.getByText(/16 triangles · 100 × 100 × 100 mm/)).toBeVisible();
+  await propose(page, 'Import as aluminum and measure this part');
+  await expect(review.getByText('Mass · 2.7 kg')).toBeVisible();
+  await review.getByText('Discard preview').click();
+  expect(await read(page)).toEqual(before);
+  await propose(page, 'Import as aluminum and measure this part');
+  await review.getByText('Apply model').click();
+  await expect.poll(async () => (await read(page))?.parts[1]?.mesh?.faces.length).toBe(16);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Model', exact: true }).click();
+  await panel.getByRole('button', { name: 'opsis-model.stl' }).click();
+  await expect(panel.getByRole('combobox', { name: 'Material', exact: true })).toHaveValue(
+    'aluminum',
+  );
+});
+
+test('previews an exploded distance measurement on a phone without altering history or spread', async ({
+  page,
+}) => {
+  await start(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Hide sidebar', exact: true }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Model' });
+  await panel.getByText('Add box').click();
+  await panel.getByText('Add cylinder').click();
+  const review = await propose(page, 'Show distance and explode 80%');
+  await expect(review.getByText('Center distance to Box 1 · 125 mm')).toBeVisible();
+  await expect(review.getByText(/Choose a material/)).toBeVisible();
+  await expect(panel.getByLabel('Explode', { exact: true })).toHaveValue('80');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await review.getByText('Done').click();
+  await expect(panel.getByLabel('Explode', { exact: true })).toHaveValue('0');
+  await panel.getByRole('button', { name: 'Undo' }).click();
+  await expect(panel.getByText('1 / 64')).toBeVisible();
+});

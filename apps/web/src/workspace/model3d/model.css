@@ -198,6 +198,9 @@
   }
 }
 .model-assistant {
+  max-height: min(34vh, 280px);
+  overflow: auto;
+  overflow-wrap: anywhere;
   padding: 10px;
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -270,4 +273,28 @@
 }
 .model-engineering .model-stack {
   grid-template-columns: minmax(0, 1fr);
+}
+.model-attached {
+  flex-basis: 100%;
+}
+.model-calculations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  border-left: 3px solid var(--accent);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+.model-assistant small {
+  display: block;
+  flex-basis: 100%;
+  margin-top: 4px;
+  color: var(--ink-3);
+}
+.model-changes summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 8px;
 }

@@ -20,6 +20,7 @@ import {
 import { AssemblyTools, Measurements } from './AssemblyTools';
 import { explode } from './geometry';
 import { ModelAssistant, type ModelAgents } from './ModelAssistant';
+import type { Review } from './ModelReview';
 import { Mechanism, JointEditor } from './Mechanism';
 import './model.css';
 
@@ -43,13 +44,16 @@ export function ModelWorkspace({
   const [selection, select] = useState<string | null>(scene.parts[0]?.id ?? null);
 
   const [error, setError] = useState('');
-  const [preview, setPreview] = useState<ModelScene | null>(null);
-  const visible = editable && preview ? preview : scene;
+  const [preview, setPreview] = useState<Review | null>(null);
+  const current = editable && preview?.base === scene ? preview : null;
+  const visible = current?.scene ?? scene;
+  const initialTime = current?.actions?.simulateAt;
   const part = visible.parts.find((p) => p.id === selection);
   const size = part && resolvedSize(part, visible.parts);
   const [spread, setSpread] = useState(0);
+  const separation = current?.actions?.explode ?? spread;
   const solids = useMemo(() => buildSolids(visible.parts), [visible]);
-  const display = useMemo(() => explode(solids, spread / 100), [solids, spread]);
+  const display = useMemo(() => explode(solids, separation / 100), [solids, separation]);
   function change(next: ModelScene) {
     if (!editable || !commit) return;
     const checked = ModelSceneSchema.safeParse(next);
@@ -99,23 +103,29 @@ export function ModelWorkspace({
               </button>
             </>
           ) : (
-            <span>{editable ? 'Preview · changes are unsaved' : 'View only'}</span>
+            <span>{editable ? 'Model preview' : 'View only'}</span>
           )}
           {solids.length > 1 && (
             <label className="model-row">
               Explode{' '}
               <input
                 type="range"
-                value={spread}
+                value={separation}
                 min="0"
                 max="100"
-                onChange={(e) => setSpread(e.target.valueAsNumber)}
+                onChange={(e) => {
+                  const value = e.target.valueAsNumber;
+                  if (current?.actions?.explode !== undefined)
+                    setPreview({ ...current, actions: { ...current.actions, explode: value } });
+                  else setSpread(value);
+                }}
               />
             </label>
           )}
         </div>
         <Mechanism
-          key={String(solids.some((s) => s.part.joint))}
+          key={initialTime === undefined ? String(solids.some((s) => s.part.joint)) : 'sample'}
+          initialTime={initialTime}
           solids={display}
           selected={part?.id ?? null}
           select={select}
@@ -125,10 +135,17 @@ export function ModelWorkspace({
             agents={agents}
             scene={scene}
             selected={part?.id ?? null}
-            preview={setPreview}
-            apply={(next) => {
+            solids={solids}
+            proposal={preview}
+            review={setPreview}
+            apply={(next, attached) => {
               change(next);
-              select(next.parts.find((p) => p.id === part?.id)?.id ?? next.parts[0]?.id ?? null);
+              select(
+                attached ??
+                  next.parts.find((p) => p.id === part?.id)?.id ??
+                  next.parts[0]?.id ??
+                  null,
+              );
             }}
           />
         )}
