@@ -275,3 +275,48 @@ test('a shared /canvas?board= link opens that board, as agents link to it', asyn
   await expect(page.getByLabel('Board name')).toHaveValue(title);
   await expect(page).toHaveURL(/\/canvas$/);
 });
+
+for (const view of ['Info', 'Manage boards', 'Chat']) {
+  test(`hidden selection survives Backspace and Delete in ${view}`, async ({ page }) => {
+    await page.getByRole('button', { name: 'Open example: An email’s journey' }).click();
+    await expect(page.locator('.save-status')).toHaveText('Saved');
+    await page
+      .getByRole('navigation', { name: 'Diagram steps' })
+      .getByRole('button', { name: /You write/ })
+      .click();
+    await expect(page.getByRole('complementary', { name: /Details for/ })).toBeVisible();
+    if (view === 'Manage boards') await page.getByText(view, { exact: true }).click();
+    else await page.getByRole('tab', { name: view, exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Interactive diagram canvas' })).toBeHidden();
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Delete');
+    if (view === 'Manage boards') await page.goBack();
+    else await page.getByRole('tab', { name: /Canvas/ }).click();
+    await expect(page.locator('.react-flow__node')).toHaveCount(5);
+    await expect(page.locator('.save-status')).toHaveText('Saved');
+    await page.reload();
+    await expect(page.locator('.react-flow__node')).toHaveCount(5);
+  });
+}
+
+test('Play stays reachable with concept details open at 1280px', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole('button', { name: 'Open example: An email’s journey' }).click();
+  await page
+    .getByRole('navigation', { name: 'Diagram steps' })
+    .getByRole('button', { name: /You write/ })
+    .click();
+  await expect(page.getByRole('complementary', { name: /Details for/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Hide the big picture' }).click();
+  const tools = page.getByRole('toolbar', { name: 'Canvas tools' });
+  const play = page.getByRole('button', { name: 'Play the process' });
+  await page.locator('.canvas-heading').evaluate(async (element) => {
+    await Promise.all(
+      element.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    );
+  });
+  await expectApart(tools, play);
+  await expectApart(tools, page.locator('.canvas-heading'));
+  await play.click();
+  await expect(page.getByRole('slider', { name: 'Process timeline' })).toBeVisible();
+});

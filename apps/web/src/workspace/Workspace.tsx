@@ -368,7 +368,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
   // commit() so it is one undoable action and the board document stays in sync (ReactFlow's
   // own deletion is disabled via deleteKeyCode). Ignored while typing in a field.
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || page !== 'canvas' || !canvasVisible) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Delete' && event.key !== 'Backspace') return;
       const target = event.target as HTMLElement | null;
@@ -393,7 +393,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [readOnly, busy, selected, selectedEdge, boardRef, commit]);
+  }, [readOnly, page, canvasVisible, busy, selected, selectedEdge, boardRef, commit]);
   const readingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The big picture opens with each canvas, tucks itself away once the reader starts working
   // on the canvas, and stays the way the reader last set it until another canvas opens.

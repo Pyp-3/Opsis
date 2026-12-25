@@ -410,6 +410,13 @@
   .canvas-coordinate {
     display: none;
   }
+  .detail-panel {
+    width: 300px;
+  }
+}
+/* Panels can narrow the canvas even on a wide screen. Allow 401px for the
+   toolbar plus its margins beside the heading (at most 55% when expanded). */
+@container (max-width: 1000px) {
   /* Too narrow for heading and tools side by side: tools take a row above the heading. */
   .canvas-heading {
     top: 68px;
@@ -422,8 +429,10 @@
     top: 12px;
     right: 16px;
   }
-  .detail-panel {
-    width: 300px;
+}
+@container (width > 1000px) {
+  .canvas-heading.is-collapsed {
+    max-width: calc(100% - 460px);
   }
 }
 @media (max-width: 760px) {
