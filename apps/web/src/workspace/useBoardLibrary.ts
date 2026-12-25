@@ -28,7 +28,17 @@ export function useBoardLibrary(
   const pausedRef = useRef(paused);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const [entries, setEntries] = useState<z.infer<typeof List>>([]);
-  const [status, setStatus] = useState('');
+  const [receipt, setReceipt] = useState<{ text: string; saved: BoardSnapshot | null }>({
+    text: '',
+    saved: null,
+  });
+  const setStatus = useCallback(
+    (text: string) => setReceipt({ text, saved: lastSaved.current }),
+    [],
+  );
+  // During the debounce the last receipt still describes the prior snapshot.
+  const status =
+    /^(Saved|Synced)/.test(receipt.text) && receipt.saved !== snapshot ? 'Saving…' : receipt.text;
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState(initial.error);
   const [activeId, setActiveId] = useState(initial.id);
@@ -186,7 +196,7 @@ export function useBoardLibrary(
         throw e;
       });
     },
-    [refresh, replace, setAccess, remember],
+    [refresh, replace, setAccess, remember, setStatus],
   );
 
   useEffect(() => {
@@ -280,7 +290,7 @@ export function useBoardLibrary(
       clearInterval(timer);
       window.removeEventListener('focus', sync);
     };
-  }, [refresh, replace, setAccess, remember]);
+  }, [refresh, replace, setAccess, remember, setStatus]);
 
   useEffect(() => {
     if (initial.error && !snapshot.board) return;
@@ -349,7 +359,7 @@ export function useBoardLibrary(
         if (request === openRequest.current) setSwitching(false);
       }
     },
-    [save, replace, setAccess, remember],
+    [save, replace, setAccess, remember, setStatus],
   );
   const saveCopy = async () => {
     setSwitching(true);

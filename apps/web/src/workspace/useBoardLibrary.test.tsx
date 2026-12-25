@@ -313,3 +313,27 @@ it('keeps the newer listing when the initial refresh returns late', async () => 
   });
   expect(result.current.entries).toEqual([entry]);
 });
+
+it('stops advertising Saved during the debounce immediately after a local edit', async () => {
+  const initial = { id: crypto.randomUUID(), revision: 0, snapshot, error: '' };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url === '/v1/boards' ? Response.json([]) : Response.json({ revision: 1 }),
+    ),
+  );
+  const { result } = renderHook(() => {
+    const history = useBoardHistory(snapshot);
+    return { history, library: useBoardLibrary(initial, history.snapshot, history.replace) };
+  });
+  await act(async () => {
+    await result.current.library.save();
+  });
+  expect(result.current.library.status).toBe('Saved');
+  act(() => result.current.history.commit({ ...snapshot.board!, title: 'Pending' }));
+  expect(result.current.library.status).toBe('Saving…');
+  await act(async () => {
+    await result.current.library.save();
+  });
+  expect(result.current.library.status).toBe('Saved');
+});
