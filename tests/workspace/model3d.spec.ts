@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 import { signUp } from './session';
 
 async function start(page: Page) {
@@ -190,4 +190,38 @@ test('a signed-out reader can orbit a linked model but has no editing controls',
   } finally {
     await guest.close();
   }
+});
+
+test('a delayed model proposal cannot overwrite a newer edit or follow a reader to another tab', async ({
+  page,
+}) => {
+  await start(page);
+  const panel = page.getByRole('tabpanel', { name: 'Model' });
+  await panel.getByRole('button', { name: 'Add box' }).click();
+  const prompt = panel.getByLabel('Ask for a 3D model');
+  await prompt.fill('Make it red');
+  async function delay() {
+    let ready!: (route: Route) => void;
+    const next = new Promise<Route>((resolve) => {
+      ready = resolve;
+    });
+    await page.route('**/v1/boards/generate', ready, { times: 1 });
+    await prompt.press('Enter');
+    const route = await next;
+    return () =>
+      route.fulfill({ json: { scene: { version: 1, parts: [] }, reply: 'Delayed proposal' } });
+  }
+  const send = await delay();
+  await panel.getByRole('button', { name: 'Add sphere' }).click();
+  await send();
+  await expect(panel.getByText(/model changed during review/)).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Apply model' })).toBeDisabled();
+  await panel.getByRole('button', { name: 'Discard preview' }).click();
+  const late = await delay();
+  await page.getByRole('tab', { name: 'Info', exact: true }).click();
+  await late();
+  await page.getByRole('tab', { name: 'Model', exact: true }).click();
+  await expect(panel.getByRole('button', { name: 'Sphere 2' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Apply model' })).toHaveCount(0);
+  await expect.poll(async () => (await read(page))?.parts.length).toBe(2);
 });
