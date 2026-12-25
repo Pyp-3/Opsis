@@ -147,6 +147,8 @@ test('next steps stay tucked away until opened, and remember being opened', asyn
   await expect(page.getByRole('group', { name: 'Next steps' })).toHaveCount(0);
   await toggle.click();
   await expect(page.getByRole('group', { name: 'Next steps' })).toBeVisible();
+  // Keep the preference check independent of first-save recovery on both hosts.
+  await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.reload();
   await page.getByRole('tab', { name: 'Chat', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Next steps' })).toBeVisible();
