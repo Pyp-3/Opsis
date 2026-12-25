@@ -163,3 +163,77 @@ No current product feature or meaningful test case is retired. The existing VPS
 policy still pauses deployment when protected CI files change, pending operator
 review; it is not relaxed as part of refactoring. Local results and platform limits
 are recorded in [the current delivery](../GOALS.md#current-delivery).
+
+## Workspace and host review, 2026-12-25
+
+The baseline was `bd1e403`. The regressions below use saved boards, delayed responses,
+demo diagrams and fake CLI runners. No live account is needed.
+
+### Corrections
+
+- **Selection and history.** Backspace reduced the email example from five concepts to
+  four in both Manage boards and Info. Delete now requires a visible, editable canvas.
+  Clearing selection on navigation would lose the reader's place. Info edits share undo
+  and redo with the canvas, as the footnote test requires. Docked Chat still shows a
+  live canvas, so typing in fields must continue to take precedence.
+- **Heading.** With details open at 1280 × 720, only 680 pixels remained for the
+  canvas and the toolbar covered Play. A container query reserves a separate row,
+  and the collapsed title has a width limit on wider canvases. Raising the stacking
+  order would obscure tools instead. Recheck the clearance if toolbar buttons change.
+- **Test storage.** Node 26 supplied an undefined storage area in 62 failing tests.
+  The web project's setup binds both storage areas to the test document. A global
+  Node flag would depend on runtime versions and affect non-browser tests. Verify
+  this setup again on a Vitest environment upgrade.
+- **Codex.** Fake 0.163.4 probes produced the same generic installation advice on
+  both hosts. The shared version error exposes only a numeric version and the series
+  used by the matcher. Echoing stdout could disclose unrelated output. Unrecognizable
+  banners keep the generic message. The allowlist is unchanged.
+- **Library races.** Deferred reads let an earlier selection replace a later one in
+  recovery, and a delayed initial listing erased newer entries. Sequence numbers
+  protect opens and published lists independently. Serializing navigation behind
+  obsolete reads would stall selection. Error and switching state must also follow
+  the latest open, while saves remain queued.
+- **Generation.** A delayed DNS answer overwrote the email board opened through
+  search. The send captures the editing session and usage board, checks the session
+  after waits and keeps the thread reply on its source board. Comparing page IDs
+  alone fails on single-page boards. Reopening the same board invalidates the old
+  session, while conflict recovery can change the ID in place. The browser test
+  checks the destination again after reload.
+
+### Structural decisions
+
+- **Workspace.** The shell managed import previews, keys, camera timers, link trails,
+  page placement and toolbar markup. Each now has its own hook, function or component.
+  Import state stays mounted across routes. Moving it inside the canvas would lose
+  pending reviews. Link focus follows navigation and document changes, so search,
+  return links and hidden pages need coverage. Chat still coordinates thread saves,
+  provider limits and composer state together to avoid passing these through a second
+  large interface. A failed turn removes only its own unchanged provisional page.
+- **Generation.** A decrementing attempt counter conflated page reads with retries.
+  The shared workflow now separates demos, validation, request construction, answer
+  parsing and failures. One read and one invalid-output repair are independent, with
+  three calls at most. A generic retry wrapper could retry process failures or start
+  another session. The combined test checks the digest in both prompt forms and the
+  fresh-session flag. The desktop VM uses the same code.
+- **Drawing and library UI.** Drawing properties and clipboard actions were mixed
+  with pointer transactions. They now use the existing drawing state, leaving pointer
+  capture and text focus together to protect one-step drags. Public loading and
+  bulk selection have separate hooks in the library. Resetting selection on every
+  filter change would discard hidden selections. Only visible IDs participate in moves.
+- **Persistence.** Chat and account settings with usage have independent SQL and
+  route consumers. Both stores receive the existing connection. Additional connections
+  would split in-memory databases and transaction scope. Board mutations, image
+  references and deletion stay together because their commits are coupled.
+- **Native access.** Four signed-in reads repeated the same visibility rule, and
+  four writes repeated transactional owner checks. The shared helpers retain route
+  errors and local revision checks. Guest reads, discovery and editor writes have
+  different permissions. Combining those would risk exposing private or archived data.
+- **Routing.** The port builder always returns anchor, turn and exit. Typed tuples
+  and two named reply stubs remove indexing assertions without changing operations.
+  Arbitrary search indices still need runtime invariants. Default coordinates could
+  silently change routes. Dense, drawing and small-drag tests cover the result.
+- **Retirement.** Reference searches, including dynamic class construction and
+  Go string calls, found six unused exports, eleven unused CSS families and nine
+  empty placeholders. Removed only those, keeping shared selectors, the native
+  limit workflows and historical documentation. Check both themes when changing
+  neighboring rules.

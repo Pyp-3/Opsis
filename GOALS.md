@@ -1,8 +1,25 @@
 # Opsis goals
 
-Last reviewed: 2026-11-21.
+Last reviewed: 2026-12-25.
 
 ## Current delivery
+
+**Workspace and host maintenance (2026-12-25).** Fixed hidden-selection deletion,
+the 1280 × 720 Play overlap, Node 26 test storage and unsupported Codex diagnostics.
+Delayed-response tests also exposed stale opens, stale lists and a chat answer
+overwriting a different board. Split workspace and generation responsibilities,
+shared native access checks, separated chat and account SQL on one connection,
+and removed verified leftovers. See [decisions and risks](docs/REFACTORING.md#workspace-and-host-review-2026-12-25).
+No feature was specified. The version allowlist, storage formats and prompts remain unchanged.
+
+Linux verification passed lint, typecheck, engine checks and 26 Rust tests, 680 Vitest
+tests on Node 26, all 89 browser cases on each host, desktop vet and race tests,
+the executable build, native integration and 28 hidden WebView checks. Six storage
+and recovery tests also passed on Node 20.19 and 22.20. A busy-machine timeout
+during compilation cleared on a separate full run with unchanged timeouts.
+Routes matched the baseline on 100 layouts. Still unverified are immediate review
+decisions during a slow thread save, other desktop platforms and newer CLI releases.
+Only fake and demo providers were used.
 
 Desktop fullscreen (2026-11-21, user report): the desktop window had no fullscreen
 support at all, so on the user's screen there was no proper way to go edge-to-edge or

@@ -68,6 +68,13 @@ resolve their known package entry point.
 | Grok Build  | 1.0.46                             | Headless plain JSON answer, empty tools, no subagents/memory/search, one turn                                     |
 | Antigravity | 1.3.0                              | Streaming JSON input/result envelopes, isolated settings/home, deny rules for file, shell, web and MCP operations |
 
+If the Codex version check recognizes an unsupported numeric version, Opsis shows
+the detected version and accepted series. Before adding a series, verify the command
+flags, restricted execution, output schema, attachments, fresh and resumed sessions,
+stream events, usage and no-call limit reporting against that release. Use sanitized
+fixtures and fake runners on both hosts, including cancellation and failure cases.
+Any live provider test requires separate authorization.
+
 Kimi 1.52 loads installed plugins even for an empty custom tool list. Opsis therefore
 refuses generation when `~/.kimi/plugins` contains entries. Grok runs only with
 its default configuration: custom configuration, extensions or unrecognized state
