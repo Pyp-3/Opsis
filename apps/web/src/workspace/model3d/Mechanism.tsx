@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import type { ModelPart } from '@opsis/schema';
+import { simulationDuration, type ModelPart } from '@opsis/schema';
 import { displacement, motionBounds, pose, type Joint } from './motion';
 import { ModelViewport } from './ModelViewport';
 import type { Solid } from './geometry';
@@ -122,10 +122,7 @@ export function Mechanism({
   const [seconds, seek] = useState(0);
   const movers = solids.filter((s) => s.part.joint);
   const moving = movers.find((s) => s.part.id === selected) ?? movers[0];
-  const duration = Math.max(
-    0,
-    ...movers.map(({ part }) => part.joint!.period * (part.joint!.kind === 'spring' ? 5 : 1)),
-  );
+  const duration = simulationDuration(movers.map((s) => s.part));
   const t = duration ? Math.min(seconds, duration) : 0;
   const frame = useMemo(() => motionBounds(solids), [solids]);
   const display = useMemo(() => pose(solids, t), [solids, t]);

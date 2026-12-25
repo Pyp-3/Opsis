@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
-import { MAX_MESH_FACES, type ModelPart } from '@opsis/schema';
-import { saveBlob } from '../../desktop';
-import { assemblyMass, billOfMaterials, properties } from './engineering';
-import { writeGLB } from './glb';
-import { MAX_CAD_BYTES, readCAD, writeDXF, writeSTL } from './cad';
+import { MAX_MESH_FACES, MODEL_EXPORTS, type ModelExport, type ModelPart } from '@opsis/schema';
+import { assemblyMass, properties } from './engineering';
+import { readMeshFile, saveModelFile } from './model-files';
 import type { Solid } from './geometry';
 
 const fmt = (v: number) => Number(v.toPrecision(6)).toString();
@@ -29,27 +27,17 @@ export function EngineeringPanel({
     report('');
     stage(null);
     try {
-      if (file.size > MAX_CAD_BYTES) throw new Error('Import a file up to 2 MiB.');
-      const part = readCAD(await file.arrayBuffer(), file.name, crypto.randomUUID());
-      if (part.mesh!.faces.length > remaining)
-        throw new Error('Only ' + remaining + ' triangles remain on this page.');
-      stage(part);
+      stage(await readMeshFile(file, remaining));
     } catch (e) {
       report(e instanceof Error ? e.message : 'Unable to open mesh.');
     } finally {
       loading(false);
     }
   }
-  async function download(format: 'stl' | 'dxf' | 'glb' | 'csv') {
+  async function download(format: ModelExport) {
     report('');
     try {
-      const data = {
-        stl: () => new Blob([writeSTL(solids)], { type: 'model/stl' }),
-        dxf: () => new Blob([writeDXF(solids)], { type: 'image/vnd.dxf' }),
-        glb: () => new Blob([writeGLB(solids)], { type: 'model/gltf-binary' }),
-        csv: () => new Blob([billOfMaterials(items)], { type: 'text/csv;charset=utf-8' }),
-      }[format]();
-      await saveBlob(data, format === 'csv' ? 'opsis-parts.csv' : 'opsis-model.' + format);
+      await saveModelFile(solids, format);
     } catch {
       report('Could not save the model file.');
     }
@@ -81,7 +69,7 @@ export function EngineeringPanel({
               Estimates use faceted surfaces at rest. Overlapping parts count separately.
             </small>
             <div className="model-row">
-              {(['stl', 'dxf', 'glb', 'csv'] as const).map((format) => (
+              {MODEL_EXPORTS.map((format) => (
                 <button
                   key={format}
                   disabled={items.some((i) => !i.volume)}
