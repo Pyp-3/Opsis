@@ -449,6 +449,12 @@ export function useBoardLibrary(
     owner,
     open,
     save,
+    // A later open of the same ID is also a new editing session. A recovery copy
+    // changes the ID in place and keeps the current editing session.
+    captureSession() {
+      const session = active.current;
+      return () => active.current === session;
+    },
     async ensureSaved() {
       await save(true);
       return active.current.id;

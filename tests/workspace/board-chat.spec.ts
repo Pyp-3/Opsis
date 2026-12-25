@@ -313,3 +313,36 @@ test('selected drawings become the chat focus, and threads keep notes and outcom
   await page.getByRole('tab', { name: 'Chat', exact: true }).click();
   await expect(page.locator('.chat-outcome').last()).toHaveText('Discarded');
 });
+
+test('a delayed answer cannot replace the board opened through search', async ({ page }) => {
+  await signUp(page);
+  await openEmailExample(page);
+  await page.getByRole('button', { name: 'New canvas', exact: true }).click();
+  await page.getByRole('tab', { name: 'Chat', exact: true }).click();
+  await page.getByLabel('Agent', { exact: true }).selectOption('demo');
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/v1/boards/generate', async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  const sent = page.waitForRequest('**/v1/boards/generate');
+  await page.getByLabel('What would you like to understand?').fill('Explain DNS');
+  await page.getByRole('button', { name: 'Generate diagram', exact: true }).click();
+  await sent;
+  await page.keyboard.press('Control+k');
+  await page.getByLabel('Search all boards').fill('receiving server');
+  await page.getByRole('list', { name: 'Search results' }).getByRole('button').first().click();
+  await expect(page.getByLabel('Board name')).toHaveValue('An email’s journey');
+  const settled = page.waitForResponse(
+    (response) => response.url().endsWith('/chat') && response.request().method() === 'PUT',
+  );
+  release();
+  await settled;
+  await expect(page.getByLabel('Board name')).toBeEnabled();
+  await expect(page.getByLabel('Board name')).toHaveValue('An email’s journey');
+  await page.reload();
+  await expect(page.getByLabel('Board name')).toHaveValue('An email’s journey');
+});

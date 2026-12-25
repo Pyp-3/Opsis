@@ -10,7 +10,7 @@ import {
   type ReportedUsage,
 } from '@opsis/schema';
 import { recordReportedUsage } from './reported-usage';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   BoardGraphSchema,
   AnswerPagesSchema,
@@ -30,11 +30,7 @@ import {
   type AgentActivity,
 } from './agentActivity';
 
-export function useBoardGeneration(
-  commit: (board: BoardDocument) => void,
-  /** The board usage is recorded against. */
-  boardIdRef?: RefObject<string | undefined>,
-) {
+export function useBoardGeneration(commit: (board: BoardDocument) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [elapsed, setElapsed] = useState(0);
@@ -45,6 +41,7 @@ export function useBoardGeneration(
     changes: string[];
     place?: ((board: BoardDocument, morePages: BoardDocument[]) => void) | undefined;
   } | null>(null);
+  const discard = useCallback(() => setReview(null), []);
   const request = useRef<AbortController | null>(null);
   const responseText = useRef('');
   /** The chat parts of the latest answer: the agent's reply and its updated notes. */
@@ -64,6 +61,8 @@ export function useBoardGeneration(
     selected: string | null,
     attachments: BoardAttachment[] = [],
     chat: {
+      boardId: string;
+      isCurrent: () => boolean;
       conversation?: ConversationMessage[];
       memory?: string | undefined;
       thread?: string;
@@ -83,7 +82,7 @@ export function useBoardGeneration(
       pages?: { document: BoardDocument; current: string; mentions: string[] } | undefined;
       /** The thread was compacted: its CLI starts a new session from the notes. */
       freshSession?: boolean;
-    } = {},
+    },
   ) {
     const place = chat.place ?? ((board: BoardDocument) => commit(board));
     const conversation = chat.conversation ?? [];
@@ -108,7 +107,7 @@ export function useBoardGeneration(
           previous ?? undefined,
           document.querySelector('.blueprint')?.clientWidth || 900,
         );
-        if (controller.signal.aborted) return false;
+        if (controller.signal.aborted || !chat.isCurrent()) return false;
         place(candidate, []);
         responseText.current = `${candidate.title}\n${candidate.description}`;
         return 'applied' as const;
@@ -152,7 +151,8 @@ export function useBoardGeneration(
           const parsed = ReportedUsageSchema.safeParse(progress.usage);
           if (parsed.success) usages.push(parsed.data);
         }
-        if (!controller.signal.aborted) setActivity((current) => applyProgress(current, progress));
+        if (!controller.signal.aborted && chat.isCurrent())
+          setActivity((current) => applyProgress(current, progress));
       });
       const needsReview = status === 409 && previous && payload.candidate;
       if (!ok && !needsReview)
@@ -173,7 +173,7 @@ export function useBoardGeneration(
       const morePages = extra?.success
         ? await Promise.all(extra.data.map((page) => layoutBoard(page, agent, undefined, width)))
         : [];
-      if (controller.signal.aborted) return false;
+      if (controller.signal.aborted || !chat.isCurrent()) return false;
       turn.current = parsedTurn.success ? parsedTurn.data : null;
       // Edits to the reader's focused drawings always go through review.
       const focusIds = new Set((chat.focus?.drawings ?? []).map((drawing) => drawing.id));
@@ -205,18 +205,12 @@ export function useBoardGeneration(
       place(candidate, morePages);
       return 'applied' as const;
     } catch (e) {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted && chat.isCurrent())
         setError(e instanceof Error ? e.message : 'Could not connect to the agent.');
       return false;
     } finally {
       if (called && agent !== 'demo')
-        recordReportedUsage(
-          agent,
-          preferences[agent],
-          usages,
-          'diagram',
-          boardIdRef?.current ?? undefined,
-        );
+        recordReportedUsage(agent, preferences[agent], usages, 'diagram', chat.boardId);
       if (request.current === controller) {
         request.current = null;
         setBusy(false);
@@ -240,7 +234,7 @@ export function useBoardGeneration(
     responseText,
     turn,
     cancel,
-    discard: () => setReview(null),
+    discard,
     apply: (accepted: BoardDocument) => {
       if (review) {
         if (review.place) review.place(accepted, []);

@@ -171,7 +171,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
       : null;
   // Usage is recorded against the board open when a generation starts.
   const usageBoardRef = useRef<string | undefined>(undefined);
-  const generation = useBoardGeneration(commit, usageBoardRef);
+  const generation = useBoardGeneration(commit);
   const provider = useProviderUsage();
   const process = useProcessEngine(board);
   const [arranging, setArranging] = useState(false);
@@ -200,6 +200,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
     if (settingsError) setError(`${settingsError} Default model settings apply for now.`);
   }, [settingsError, setError]);
   const { cancel: cancelIllustration } = illustrator;
+  const { discard: discardReview } = generation;
   // `working`: something is in flight. `busy` also covers viewing someone else's public board,
   // which can be explored and played but not changed.
   const working =
@@ -421,7 +422,8 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
     setPlayerOpen(false);
     setPlayback(null);
     cancelIllustration();
-  }, [library.activeId, boardRef, cancelIllustration]);
+    discardReview();
+  }, [library.activeId, boardRef, cancelIllustration, discardReview]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -609,7 +611,9 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
     }
     setChatSending(true);
     try {
+      const isCurrent = library.captureSession();
       const chatBoardId = await library.ensureSaved();
+      if (!isCurrent()) return;
       const mentioned = pages.documentRef.current
         ? pageMentions(text, boardPages(pages.documentRef.current))
         : [];
@@ -620,6 +624,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
         chatBoardId,
         mentioned,
       );
+      if (!isCurrent()) return;
       // The answer goes to the page it was asked from, even if the reader turns the page, or to
       // a new page after it.
       const sourcePage = pageId;
@@ -665,6 +670,8 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
         agent === 'demo' || freshCanvas ? [] : attachments,
         {
           place,
+          boardId: chatBoardId,
+          isCurrent,
           ...(newPage ? { newPages: true } : {}),
           conversation: chatConversation(thread.messages),
           memory: thread.memory,
@@ -699,6 +706,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
         },
         chatBoardId,
       );
+      if (!isCurrent()) return;
       reviewThread.current = outcome === 'review' ? { thread: saved, boardId: chatBoardId } : null;
       if (!chatVisible.current) setChatUnread(true);
       if (result) {
