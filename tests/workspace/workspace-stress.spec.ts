@@ -301,6 +301,9 @@ test('connection editing, keyboard undo/redo, arrangement and model settings are
   await endpoints(page);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect.poll(async () => (await snapshot(page)).board).toEqual(before);
+  // The local snapshot updates before the undo reaches SQLite. Complete that
+  // save before testing an ordinary reload of the independent model settings.
+  await saved(page);
   await page.getByRole('tab', { name: 'Chat', exact: true }).click();
   await page.getByLabel('Agent', { exact: true }).selectOption('claude');
   await page.getByRole('button', { name: /Model settings:/ }).click();
@@ -308,6 +311,8 @@ test('connection editing, keyboard undo/redo, arrangement and model settings are
   await page.getByLabel('Reasoning effort').selectOption('medium');
   await page.reload();
   await page.getByRole('tab', { name: 'Chat', exact: true }).click();
+  expect((await snapshot(page)).board).toEqual(before);
+  expect((await snapshot(page)).future).toHaveLength(1);
   await page.getByLabel('Agent', { exact: true }).selectOption('claude');
   await page.getByRole('button', { name: /Model settings: Opus/ }).click();
   await expect(page.getByLabel('Model', { exact: true })).toHaveValue('opus');
