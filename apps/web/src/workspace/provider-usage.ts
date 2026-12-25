@@ -12,7 +12,6 @@ import { BOARD_PROVIDERS, type ProviderAgent } from '@opsis/schema';
  * provider mode never blocks an agent until a real cap is set.
  */
 export type { ProviderAgent };
-export const PROVIDER_AGENTS = BOARD_PROVIDERS;
 
 export const FIVE_HOURS = 5 * 60 * 60 * 1000;
 export const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;

@@ -221,8 +221,6 @@ export async function downloadRaster(
   }
 }
 
-export const downloadPng = (board: BoardDocument) => downloadRaster(board, 'png');
-
 /** What an image or Markdown export covers: the page on screen, or every page of the board. */
 export type ExportScope = 'page' | 'all';
 const PAGE_GAP = 48;

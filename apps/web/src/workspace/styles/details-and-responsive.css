@@ -363,18 +363,10 @@
   }
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .sample-icon {
-    color: #e8d4a3;
-    background: #3a3120;
-  }
   :root:not([data-theme='light']) .kind-tag.is-decision {
     color: #ffc2a5;
     background: #3b2419;
   }
-}
-:root[data-theme='dark'] .sample-icon {
-  color: #e8d4a3;
-  background: #3a3120;
 }
 :root[data-theme='dark'] .kind-tag.is-decision {
   color: #ffc2a5;

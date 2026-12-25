@@ -390,18 +390,6 @@
 .model-toggle[aria-expanded='true'] .chevron {
   transform: rotate(180deg);
 }
-.agent-indicator {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--ok);
-  box-shadow: 0 0 0 3px rgb(95 138 76 / 0.18);
-}
-.agent-indicator.offline {
-  background: var(--warn);
-  box-shadow: 0 0 0 3px rgb(176 100 63 / 0.18);
-}
 .agent-status {
   display: flex;
   align-items: center;

@@ -526,7 +526,6 @@ function withMorePages(schema: JsonObject): JsonObject {
   };
 }
 export const boardOutputSchema = boardOutputSchemaFor({});
-export const boardFocusOutputSchema = boardOutputSchemaFor({ focus: true });
 export type BoardGraph = z.infer<typeof BoardGraphSchema>;
 
 /** Asks an agent to draw animated illustrations for some or all of a board's objects. */

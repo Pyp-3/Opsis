@@ -1,5 +1,3 @@
-import type { HarnessProgress } from './progress.js';
-
 /** CLI harnesses audited for use as local LLM providers. */
 export type HarnessProvider = 'claude' | 'codex' | 'agy' | 'kimi' | 'grok';
 
@@ -53,14 +51,6 @@ export interface ProcessRunner {
 
 /** An uploaded file staged in the private workspace for the agent to read itself. */
 export type HarnessFile = { name: string; data: Buffer; kind: 'image' | 'pdf' };
-
-/** Concrete client signature adds caller cancellation without changing the shared interface. */
-export type HarnessComplete = (
-  request: LLMRequest,
-  signal?: AbortSignal,
-  files?: readonly HarnessFile[],
-  onProgress?: (progress: HarnessProgress) => void,
-) => Promise<string>;
 
 /** One completion request; callers own parsing and validation. */
 export type LLMRequest = {

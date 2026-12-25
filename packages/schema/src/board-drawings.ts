@@ -75,16 +75,6 @@ export const FILLABLE_SHAPES: readonly DrawingShape[] = [
 ];
 /** Shapes with two free ends, which can end in markers. */
 export const OPEN_SHAPES: readonly DrawingShape[] = ['stroke', 'line', 'arrow', 'arc', 'path'];
-/** Shapes stored as a list of points that are moved, turned and scaled one by one. */
-export const POINT_SHAPES: readonly DrawingShape[] = [
-  'stroke',
-  'line',
-  'arrow',
-  'dimension',
-  'polygon',
-  'arc',
-];
-
 const coordinate = z.number().finite().min(-100_000).max(100_000);
 const point = z.tuple([coordinate, coordinate]);
 const drawingId = z

@@ -248,19 +248,11 @@
   color: var(--ink-3);
   font-size: 11px;
 }
-.terminal-streams > div {
-  margin: 12px 0;
-}
-.terminal-streams dt,
 .terminal-details h3,
 .terminal-issue h4 {
   color: var(--ink);
   font-size: 12px;
   font-weight: 600;
-}
-.terminal-streams dd {
-  margin: 4px 0 0;
-  color: var(--ink-2);
 }
 .terminal-details h3 {
   display: flex;
@@ -485,25 +477,6 @@
 }
 .connection-label text {
   pointer-events: none;
-}
-.blueprint-node .node-number {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  font: 8px monospace;
-  color: var(--bp-muted);
-}
-.node-hint {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 8px;
-  color: var(--bp-ink-2);
-  opacity: 0;
-}
-.blueprint-node:hover .node-hint,
-.blueprint-node.is-selected .node-hint {
-  opacity: 1;
 }
 .blueprint-node .react-flow__handle {
   width: 10px;
