@@ -1,11 +1,15 @@
+import { CanvasTools, CanvasWelcome } from './CanvasTools';
+import { useBoardNavigation } from './useBoardNavigation';
+import { prepareAnswerPages } from './prepareAnswerPages';
+import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
+import { useCanvasViewport } from './useCanvasViewport';
+import { useBoardImport } from './useBoardImport';
 import { apiFetch as fetch } from '../app-url';
-import { LegacyBatchReview } from './LegacyBatchReview';
-import { PROVIDER_LABELS, type BundledImage } from '@opsis/schema';
+import { PROVIDER_LABELS } from '@opsis/schema';
 import { BoardSharing } from './BoardSharing';
 import { BoardGroups, GroupBoundaries, GroupsSummary } from './BoardGroups';
 import { useRememberedOpen } from './useRememberedOpen';
-import { readingViewport, NODE_HEIGHT } from './geometry';
-import { canvasContentBounds } from './canvas-footprints';
+import { NODE_HEIGHT } from './geometry';
 import { BoardHeader } from './BoardHeader';
 import { BoardLinks } from './BoardLinks';
 import { useBoardDiagram, type PlaybackFocus } from './useBoardDiagram';
@@ -39,36 +43,21 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
-  getViewportForBounds,
   type NodeChange,
 } from '@xyflow/react';
 import {
-  ArrowUpRight,
   BookOpen,
   FilePlus,
   ChevronUp,
-  ChevronsRight,
   MessageSquarePlus,
   Copy,
   Eye,
   CircleAlert,
-  Expand,
-  Palette,
   PanelLeft,
   Play,
-  Plus,
-  Redo2,
-  Undo2,
   X,
-  ZoomIn,
-  ZoomOut,
-  ListTree,
-  ArrowDownToLine,
-  Wrench,
 } from 'lucide-react';
 import {
-  LegacyBundleSchema,
-  boardFromText,
   type BoardDocument,
   BOARD_MODEL_CHOICES,
   BoardAgentsSchema,
@@ -76,12 +65,9 @@ import {
   patchBoardNode,
   EMAIL_DEMO,
   type BoardGraph,
-  addBoardPage,
   MAX_BOARD_PAGES,
   boardPages,
   pageMentions,
-  updateBoardPage,
-  withBoardPage,
   type BoardAgent,
   type BoardAttachment,
   type BoardChatEntry,
@@ -96,24 +82,20 @@ import {
 import { useProcessEngine } from './useProcessEngine';
 import { useIllustrator } from './useIllustrator';
 import { AgentActivity } from './AgentActivityView';
-import { layoutBoard, NODE_WIDTH, removeNode } from './model';
+import { layoutBoard, NODE_WIDTH } from './model';
 import { connectBoard } from './connections';
 import { readModelPreferences } from './model-settings';
 import { useBoardHistory } from './useBoardHistory';
 import { rememberedPage, rememberPage, useBoardPages } from './useBoardPages';
-import { BoardPages, newPageId } from './BoardPages';
+import { BoardPages } from './BoardPages';
 import { restoreLibrary, useBoardLibrary } from './useBoardLibrary';
 import { useBoardGeneration } from './useBoardGeneration';
 import { GenerationReview } from './GenerationReview';
-import { importBoard } from './migration';
-import { fileIntoCollectionNamed, splitBoardFile } from './board-file';
-import { restoreBundledImages } from './info-images';
 const ProcessPlayer = lazy(() =>
   import('./ProcessPlayer').then((module) => ({ default: module.ProcessPlayer })),
 );
 import { applyLook, lookOf } from './canvas-theme';
 import { NextSteps, RETURN_PATHS } from './NextSteps';
-import { BrandMark } from './BrandMark';
 import { BoardsPage } from './BoardsPage';
 import { SearchPage } from './SearchPage';
 import { HomePage } from './HomePage';
@@ -130,7 +112,6 @@ import type { Beat } from '@opsis/schema';
 import { revealed } from './playback';
 import { AppSidebar, applySavedRailWidth, CLOSE_RAIL, type SidebarMode } from './AppSidebar';
 import { RoutedConnection } from './RoutedConnection';
-import { ROW_GAP, nodeHeight } from './geometry';
 import '@xyflow/react/dist/style.css';
 import './workspace.css';
 
@@ -247,9 +228,6 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
                 ? 'canvas'
                 : 'home';
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
-  const [boardTrail, setBoardTrail] = useState<
-    { id: string; concept?: string | undefined; page?: string | null }[]
-  >([]);
   const [canvasTab, setCanvasTabState] = useState<CanvasTab>('canvas');
   // A reply that lands while Chat is out of view marks the Chat tab until it is opened.
   const [chatUnread, setChatUnread] = useState(false);
@@ -335,23 +313,18 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [attachments, setAttachments] = useState<BoardAttachment[]>([]);
   const [playback, setPlayback] = useState<PlaybackFocus | null>(null);
-  const [legacyBundle, setLegacyBundle] = useState<{
-    id: string;
-    data: ReturnType<typeof LegacyBundleSchema.parse>;
-  } | null>(null);
-  const [importPreview, setImportPreview] = useState<BoardDocument | null>(null);
-  // The collection an imported board file names; the new board is filed there.
-  const [importCollection, setImportCollection] = useState<string | null>(null);
-  // The pictures an imported board file carries, uploaded again once the board is saved.
-  const [importImages, setImportImages] = useState<BundledImage[]>([]);
-  const importInput = useRef<HTMLInputElement>(null);
+  const boardImport = useBoardImport(library, working, setError, (document) => {
+    commit(document);
+    setAgent(document.agent);
+    clearDiagramSelection();
+  });
   const promptInput = useRef<HTMLTextAreaElement>(null);
   // The composer and canvas tools can be tucked away to give the canvas more room.
   const [composerPreference, setComposerPreference] = useRememberedOpen(
     'opsis:composer-open',
     true,
   );
-  const [toolsOpen, setToolsOpen] = useRememberedOpen('opsis:canvas-tools-open', true);
+  const toolsDisclosure = useRememberedOpen('opsis:canvas-tools-open', true);
   const focusAfterOpen = useRef(false);
   useEffect(() => {
     if (!composerPreference || !focusAfterOpen.current) return;
@@ -365,37 +338,6 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
     window.addEventListener(CLOSE_RAIL, close);
     return () => window.removeEventListener(CLOSE_RAIL, close);
   }, []);
-  // Delete the selected concept or connection with the Delete/Backspace key. Routed through
-  // commit() so it is one undoable action and the board document stays in sync (ReactFlow's
-  // own deletion is disabled via deleteKeyCode). Ignored while typing in a field.
-  useEffect(() => {
-    if (readOnly || page !== 'canvas' || !canvasVisible) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.isContentEditable ||
-          /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) ||
-          target.closest('[contenteditable="true"]'))
-      )
-        return;
-      const current = boardRef.current;
-      if (!current || busy) return;
-      if (selected) {
-        event.preventDefault();
-        commit(removeNode(current, selected));
-        setSelected(null);
-      } else if (selectedEdge) {
-        event.preventDefault();
-        commit({ ...current, edges: current.edges.filter((edge) => edge.id !== selectedEdge) });
-        setSelectedEdge(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [readOnly, page, canvasVisible, busy, selected, selectedEdge, boardRef, commit]);
-  const readingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The big picture opens with each canvas, tucks itself away once the reader starts working
   // on the canvas, and stays the way the reader last set it until another canvas opens.
   const [headingState, setHeadingState] = useState<{
@@ -439,77 +381,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
     return () => controller.abort();
   }, []);
 
-  const fit = useCallback(() => {
-    if (readingTimer.current) clearTimeout(readingTimer.current);
-    const canvas = document.querySelector('.blueprint');
-    const height = canvas?.clientHeight ?? 700;
-    const headingElement = canvas?.querySelector<HTMLElement>('.canvas-heading');
-    const heading = headingElement?.offsetHeight ?? 0;
-    const composer = canvas?.querySelector<HTMLElement>('.composer-wrap')?.offsetHeight ?? 0;
-    const padding = {
-      top: `${Math.min(height * 0.3, heading + 32)}px`,
-      bottom: `${Math.min(height * 0.4, composer + 36)}px`,
-      x: '48px',
-    } as const;
-    const current = boardRef.current;
-    if (current?.drawings?.length) {
-      const nodes = flow
-        .getNodes()
-        .filter((node) => !node.hidden)
-        .map((node) => {
-          const internal = flow.getInternalNode(node.id);
-          return {
-            ...(internal?.internals.positionAbsolute ?? node.position),
-            width: internal?.measured.width ?? node.width ?? NODE_WIDTH,
-            height: internal?.measured.height ?? node.height ?? NODE_HEIGHT,
-          };
-        });
-      const bounds = canvasContentBounds(current, nodes);
-      if (bounds) {
-        // A wrapped heading can be taller than 30% of the canvas, especially with
-        // offline/platform fonts. Reserve its actual bottom, not that legacy cap.
-        const headingBottom =
-          headingElement && canvas
-            ? Math.max(
-                0,
-                headingElement.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top,
-              )
-            : 0;
-        void flow.setViewport(
-          getViewportForBounds(bounds, canvas?.clientWidth ?? 900, height, 0.25, 1.1, {
-            ...padding,
-            top: `${headingBottom + 16}px`,
-          }),
-          { duration: 300 },
-        );
-        return;
-      }
-    }
-    void flow.fitView({
-      padding,
-      duration: 300,
-      maxZoom: 1.1,
-    });
-  }, [flow, boardRef]);
-  const readingView = useCallback(() => {
-    const current = boardRef.current;
-    if (!current) return;
-    const positions = current.nodes.map((node) => current.positions[node.id]).filter((p) => !!p);
-    if (!positions.length) return;
-    const canvas = document.querySelector('.blueprint');
-    void flow.setViewport(
-      readingViewport(positions, canvas?.clientWidth ?? 900, canvas?.clientHeight ?? 700),
-      { duration: 250 },
-    );
-  }, [flow, boardRef]);
-  const hasBoard = !!board;
-  const onCanvas = page === 'canvas';
-  useEffect(() => {
-    if (!onCanvas) return;
-    const timer = setTimeout(readingView, 100);
-    readingTimer.current = timer;
-    return () => clearTimeout(timer);
-  }, [hasBoard, library.activeId, pageId, readingView, onCanvas]);
+  const viewport = useCanvasViewport(flow, pages, library.activeId, page === 'canvas');
   async function arrangeDownward() {
     if (!board || busy || arranging) return;
     setArranging(true);
@@ -517,7 +389,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
       const width = document.querySelector('.blueprint')?.clientWidth ?? 900;
       // Explicit arrangement is undoable; normal follow-ups still preserve hand-placed nodes.
       commit(await layoutBoard(board, board.agent, board, width, 'pinned'));
-      readingView();
+      viewport.readingView();
     } catch {
       setError('Could not arrange this board. Your current layout is unchanged.');
     } finally {
@@ -534,59 +406,15 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
     },
     [busy, travel],
   );
-  const editing = page === 'canvas' || page === 'settings';
-  useEffect(() => {
-    if (!editing) return;
-    const handler = (event: KeyboardEvent) => {
-      if (
-        event.target instanceof HTMLElement &&
-        event.target.closest('input,textarea,select,[contenteditable]')
-      )
-        return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
-        event.preventDefault();
-        undo(event.shiftKey);
-      }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
-        event.preventDefault();
-        undo(true);
-      }
-      if (event.key === 'Escape') {
-        setSelected(null);
-        setSelectedEdge(null);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [undo, editing]);
-
-  /**
-   * A chat answer on its own new page, and any further pages it wrote after that one, in one
-   * undoable step. Each page takes its answer's title; the board keeps its own.
-   */
-  const placeOnNewPage = (page: string, candidate: BoardDocument, more: BoardDocument[] = []) => {
-    let whole = pages.documentRef.current;
-    if (!whole) return;
-    if (!boardPages(whole).some((entry) => entry.id === page))
-      whole = addBoardPage(whole, { id: page, title: 'New page' });
-    const { title, description } = whole;
-    const fill = (board: BoardDocument, id: string, answer: BoardDocument) =>
-      withBoardPage(updateBoardPage(board, id, { title: answer.title.slice(0, 60) }), id, {
-        ...answer,
-        title,
-        description,
-      });
-    let next = fill(whole, page, candidate);
-    let after = page;
-    for (const answer of more) {
-      if (boardPages(next).length >= MAX_BOARD_PAGES) break;
-      const id = newPageId();
-      next = fill(addBoardPage(next, { id, title: 'New page' }, { after }), id, answer);
-      after = id;
-    }
-    boardHistory.commit(next);
-  };
-
+  useWorkspaceShortcuts({
+    canDelete: !busy && page === 'canvas' && canvasVisible,
+    editing: page === 'canvas' || page === 'settings',
+    pages,
+    selected,
+    selectedEdge,
+    clearSelection: clearDiagramSelection,
+    undo,
+  });
   async function generate(event?: FormEvent, text = prompt, freshCanvas = false) {
     event?.preventDefault();
     if (!text.trim() || busy) return;
@@ -625,42 +453,14 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
         mentioned,
       );
       if (!isCurrent()) return;
-      // The answer goes to the page it was asked from, even if the reader turns the page, or to
-      // a new page after it.
-      const sourcePage = pageId;
-      const whole = pages.documentRef.current;
-      const newPage =
-        answerOnNewPage && !freshCanvas && whole && board && hasContent(board) ? newPageId() : null;
-      let previous = boardRef.current;
-      let added: BoardDocument | null = null;
-      if (newPage && whole) {
-        added = addBoardPage(
-          whole,
-          { id: newPage, title: 'New page' },
-          { after: sourcePage, firstPage: { id: newPageId(), title: 'Page 1' } },
-        );
-        boardHistory.commit(added);
-        goToPage(newPage, 'next');
-        // Like a new canvas: the agent writes a fresh diagram rather than a follow-up.
-        previous = null;
-      }
-      const place = (candidate: BoardDocument, more: BoardDocument[]) => {
-        const current = pages.documentRef.current;
-        // Someone else removed the page meanwhile: the answer gets a page of its own again.
-        const gone =
-          !!sourcePage && !!current && !boardPages(current).some((page) => page.id === sourcePage);
-        if (newPage || gone) placeOnNewPage(newPage ?? sourcePage!, candidate, more);
-        else pages.commitTo(sourcePage, candidate);
-      };
+      const { newPage, previous, place, pageContext, rollback } = prepareAnswerPages(
+        pages,
+        boardHistory,
+        goToPage,
+        !!(answerOnNewPage && !freshCanvas && board && hasContent(board)),
+        mentioned,
+      );
       const focus = freshCanvas || newPage ? undefined : sentFocus;
-      // On a board with several pages the agent gets an index of them, the pages this message
-      // names with @page in full, and may ask to read others.
-      const boardNow = pages.documentRef.current;
-      const answerPage = newPage ?? sourcePage;
-      const pageContext =
-        boardNow && answerPage && boardPages(boardNow).length > 1
-          ? { document: boardNow, current: answerPage, mentions: mentioned }
-          : undefined;
       const result = await generation.generate(
         text,
         agent,
@@ -687,11 +487,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
       if (result && callsAgent) provider.record(agent as ProviderAgent);
       // Whatever the outcome, the provider's limits may have moved (or been reached).
       if (callsAgent) limits.afterRequest(agent);
-      // A new page the answer never filled is taken away again.
-      if (!result && added && pages.documentRef.current === added) {
-        boardHistory.travel();
-        goToPage(sourcePage);
-      }
+      if (!result) rollback();
       if (newPage) setAnswerOnNewPage(false);
       const outcome: ChatOutcome = result === 'review' ? 'review' : result ? 'applied' : 'failed';
       const saved = await chat.finish(
@@ -749,21 +545,24 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
     }
   }
 
-  const selectNode = (id: string) => {
-    setSelected(id);
-    setSelectedEdge(null);
-    setShowIcons(false);
-    const point = boardRef.current?.positions[id];
-    if (point) {
-      // Sidebar/walkthrough selections can be several screens below the current view.
-      requestAnimationFrame(() => {
-        void flow.setCenter(point.x + NODE_WIDTH / 2, point.y + NODE_HEIGHT / 2, {
-          zoom: Math.max(0.8, flow.getZoom()),
-          duration: 250,
+  const selectNode = useCallback(
+    (id: string) => {
+      setSelected(id);
+      setSelectedEdge(null);
+      setShowIcons(false);
+      const point = boardRef.current?.positions[id];
+      if (point) {
+        // Sidebar/walkthrough selections can be several screens below the current view.
+        requestAnimationFrame(() => {
+          void flow.setCenter(point.x + NODE_WIDTH / 2, point.y + NODE_HEIGHT / 2, {
+            zoom: Math.max(0.8, flow.getZoom()),
+            duration: 250,
+          });
         });
-      });
-    }
-  };
+      }
+    },
+    [boardRef, flow],
+  );
   const followBeat = useCallback(
     (beats: Beat[], index: number) => {
       const beat = beats[index]!;
@@ -806,60 +605,18 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
     closePlayer();
     if (direction) setPageTurn((turn) => ({ key: (turn?.key ?? 0) + 1, direction }));
   };
-  // Links an agent shares through the MCP server open that board: /canvas?board=<id>.
-  const { open: openLibraryBoard, activeId: startingId } = library;
-  const linkHandled = useRef(false);
-  /** A concept to select and centre once its board is on the canvas (search, links). */
-  const pendingFocus = useRef<string | null>(null);
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const linked = params.get('board');
-    if (!linked || linkHandled.current) return;
-    linkHandled.current = true;
-    pendingFocus.current = params.get('concept');
-    // A page link opens that page; for a hidden page it is what lets a viewer see it.
-    const linkedPage = params.get('page');
-    window.history.replaceState(null, '', location.pathname);
-    if (linkedPage) openPage(linkedPage);
-    if (linked !== startingId || linkedPage) void openLibraryBoard(linked, linkedPage);
-  }, [openLibraryBoard, openPage, startingId]);
-  const openBoard = async (id: string, conceptId?: string, page?: string) => {
-    if (id !== library.activeId && !(await library.open(id))) return false;
-    goToPage(page ?? null);
-    setCanvasTab('canvas');
-    setAgent(boardRef.current?.agent ?? agent);
-    pendingFocus.current = conceptId ?? null;
-    return true;
-  };
-  const followBoardLink = async (id: string, conceptId?: string, page?: string) => {
-    const previous = { id: library.activeId, concept: selected ?? undefined, page: pageId };
-    if (await openBoard(id, conceptId, page)) {
-      setBoardTrail((trail) => [...trail, previous].slice(-40));
-      navigate('/canvas');
-    }
-  };
-  const backToBoard = async () => {
-    const previous = boardTrail.at(-1);
-    if (previous && (await openBoard(previous.id, previous.concept, previous.page ?? undefined)))
-      setBoardTrail((trail) => trail.slice(0, -1));
-  };
-  useEffect(() => {
-    const target = pendingFocus.current;
-    if (page !== 'canvas' || !target || !board?.nodes.some((node) => node.id === target)) return;
-    pendingFocus.current = null;
-    selectNode(target);
-  });
-  // Ctrl/⌘ K opens search from anywhere in the workspace.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.altKey)
-        return;
-      event.preventDefault();
-      navigate('/search');
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  const { openBoard, followBoardLink, backToBoard, canGoBack } = useBoardNavigation(
+    library,
+    pages,
+    selected,
+    page === 'canvas',
+    selectNode,
+    (targetPage) => {
+      goToPage(targetPage);
+      setCanvasTab('canvas');
+      setAgent(boardRef.current?.agent ?? agent);
+    },
+  );
   const closePlayer = useCallback(() => {
     setPlayerOpen(false);
     setPlayback(null);
@@ -1153,7 +910,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
                     key={`links:${library.activeId}`}
                     id={library.activeId}
                     onOpen={(id, concept, page) => void followBoardLink(id, concept, page)}
-                    onBack={boardTrail.length ? () => void backToBoard() : undefined}
+                    onBack={canGoBack ? () => void backToBoard() : undefined}
                   />
                 )}
               {board &&
@@ -1192,7 +949,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
               )}
             </>
           }
-          onImport={() => importInput.current?.click()}
+          onImport={boardImport.chooseFile}
           collectionId={
             library.access === 'owner'
               ? library.entries.find((entry) => entry.id === library.activeId)?.collectionId
@@ -1200,113 +957,7 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
           }
           setError={setError}
         />
-        <input
-          ref={importInput}
-          type="file"
-          accept=".json,.txt,.md,application/json,text/plain,text/markdown"
-          hidden
-          onChange={async (event) => {
-            const file = event.target.files?.[0];
-            event.target.value = '';
-            if (!file) return;
-            try {
-              // Files carry their pictures; only the board itself is sent in one request.
-              if (file.size > 120_000_000) throw new Error('This file is too large.');
-              const text = await file.text();
-              if (/\.json$/i.test(file.name)) {
-                const bundle = LegacyBundleSchema.safeParse(JSON.parse(text));
-                if (bundle.success) {
-                  setLegacyBundle({ id: crypto.randomUUID(), data: bundle.data });
-                  setImportPreview(null);
-                  setError('');
-                  return;
-                }
-              }
-              const parsed = /\.(txt|md)$/i.test(file.name)
-                ? null
-                : splitBoardFile(JSON.parse(text));
-              const next = parsed
-                ? await importBoard(parsed.board)
-                : boardFromText(text, file.name);
-              setImportPreview(next);
-              setImportCollection(parsed?.collection ?? null);
-              setImportImages(parsed?.images ?? []);
-              setLegacyBundle(null);
-              setError('');
-            } catch {
-              setError(
-                'Could not import this file. Use a v2/legacy JSON board or plain text/Markdown with up to 50 sections and 100,000 characters. Your canvas is unchanged.',
-              );
-            }
-          }}
-        />
-        {legacyBundle && (
-          <LegacyBatchReview
-            key={legacyBundle.id}
-            bundle={legacyBundle.data}
-            onClose={() => setLegacyBundle(null)}
-            onSaved={library.refresh}
-          />
-        )}
-        {importPreview && (
-          <section className="import-preview" aria-label="Import review">
-            <h2>Review import: {importPreview.title}</h2>
-            <p>{importPreview.description}</p>
-            <p>
-              {importPreview.nodes.length} concepts · {importPreview.edges.length} relationships.
-              Original file remains unchanged.
-            </p>
-            {importCollection && (
-              <p>Files into your “{importCollection}” collection, creating it if needed.</p>
-            )}
-            <ul>
-              {importPreview.nodes.map((node) => (
-                <li key={node.id}>
-                  <strong>{node.label}</strong>
-                  <p>{node.summary}</p>
-                </li>
-              ))}
-            </ul>
-            <button
-              disabled={working}
-              onClick={async () => {
-                if (!(await library.open())) return;
-                commit(importPreview);
-                setAgent(importPreview.agent);
-                setSelected(null);
-                setSelectedEdge(null);
-                setImportPreview(null);
-                if (importImages.length) {
-                  const restored = await library
-                    .ensureSaved()
-                    .then((id) =>
-                      restoreBundledImages([{ boardId: id, board: importPreview }], importImages),
-                    )
-                    .catch(() => ({ restored: 0, failed: importImages.length }));
-                  setImportImages([]);
-                  if (restored.failed)
-                    setError(
-                      `Imported the board, but ${restored.failed} of its pictures could not be added.`,
-                    );
-                }
-                if (!importCollection) return;
-                try {
-                  await fileIntoCollectionNamed(await library.ensureSaved(), importCollection);
-                  await library.refresh();
-                } catch (e) {
-                  setError(
-                    `Imported the board, but could not file it into “${importCollection}”. ${
-                      e instanceof Error ? e.message : ''
-                    }`.trim(),
-                  );
-                }
-              }}
-            >
-              Import as new board
-            </button>
-            <button onClick={() => setImportPreview(null)}>Discard import</button>
-          </section>
-        )}
+        {boardImport.review}
         {generation.busy &&
           (generation.activity.nodes.length > 0 || generation.activity.drawings.length > 0) && (
             <section className="streamed-preview" aria-label="Draft concepts">
@@ -1495,164 +1146,25 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
                   onAnimationEnd={() => setPageTurn(null)}
                 />
               )}
-              <div
-                className={`canvas-tools ${toolsOpen ? '' : 'is-collapsed'}`}
-                role="toolbar"
-                aria-label="Canvas tools"
-              >
-                {toolsOpen ? (
-                  <>
-                    <button
-                      aria-label="Undo"
-                      title="Undo (Ctrl / ⌘ Z)"
-                      disabled={busy || !history.past.length}
-                      onClick={() => undo()}
-                    >
-                      <Undo2 size={16} />
-                    </button>
-                    <button
-                      aria-label="Redo"
-                      title="Redo"
-                      disabled={busy || !history.future.length}
-                      onClick={() => undo(true)}
-                    >
-                      <Redo2 size={16} />
-                    </button>
-                    <span />
-                    <button
-                      aria-label="Zoom out"
-                      title="Zoom out"
-                      onClick={() => void flow.zoomOut({ duration: 200 })}
-                    >
-                      <ZoomOut size={16} />
-                    </button>
-                    <button
-                      aria-label="Zoom in"
-                      title="Zoom in"
-                      onClick={() => void flow.zoomIn({ duration: 200 })}
-                    >
-                      <ZoomIn size={16} />
-                    </button>
-                    <button aria-label="Fit diagram" title="Fit diagram" onClick={fit}>
-                      <Expand size={16} />
-                    </button>
-                    <button
-                      aria-label="Read from top"
-                      title="Read from top at 100%"
-                      onClick={readingView}
-                    >
-                      <ArrowDownToLine size={16} />
-                    </button>
-                    <button
-                      aria-label="Arrange downward"
-                      title="Arrange downward (undoable)"
-                      disabled={busy || arranging || !board}
-                      onClick={() => void arrangeDownward()}
-                    >
-                      <ListTree size={16} />
-                    </button>
-                    <button
-                      aria-label="Canvas colours"
-                      title="Canvas look & details"
-                      disabled={!board || readOnly}
-                      onClick={() => navigate('/canvas/settings')}
-                    >
-                      <Palette size={16} />
-                    </button>
-                    <span />
-                    <button
-                      aria-label="Add a concept"
-                      title="Add a concept"
-                      disabled={busy || !board || board.nodes.length >= 50}
-                      onClick={() => {
-                        if (!board) return;
-                        const id = crypto.randomUUID();
-                        const x = Math.min(...Object.values(board.positions).map((p) => p.x), 24);
-                        const y = board.nodes.length
-                          ? Math.max(
-                              ...board.nodes.map(
-                                (node) => (board.positions[node.id]?.y ?? 0) + nodeHeight(node),
-                              ),
-                            ) + ROW_GAP
-                          : 24;
-                        commit({
-                          ...board,
-                          nodes: [
-                            ...board.nodes,
-                            {
-                              id,
-                              label: 'New concept',
-                              icon: 'lightbulb',
-                              summary: 'Add a short description.',
-                              explanation:
-                                'Describe this concept and how it connects to the diagram.',
-                              kind: 'step',
-                            },
-                          ],
-                          positions: { ...board.positions, [id]: { x, y } },
-                        });
-                        selectNode(id);
-                      }}
-                    >
-                      <Plus size={17} />
-                    </button>
-                    <span />
-                    <button
-                      aria-label="Hide canvas tools"
-                      title="Tuck the tools away"
-                      aria-expanded
-                      onClick={() => setToolsOpen(false)}
-                    >
-                      <ChevronsRight size={16} />
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    aria-label="Show canvas tools"
-                    title="Undo, zoom, fit and more"
-                    aria-expanded={false}
-                    onClick={() => setToolsOpen(true)}
-                  >
-                    <Wrench size={16} />
-                  </button>
-                )}
-              </div>
+              <CanvasTools
+                pages={pages}
+                busy={busy}
+                readOnly={readOnly}
+                history={history}
+                undo={undo}
+                viewport={viewport}
+                arrangeDownward={arrangeDownward}
+                selectNode={selectNode}
+                disclosure={toolsDisclosure}
+              />
               {showWelcome && (
-                <section className="canvas-welcome" aria-label="Welcome to Opsis">
-                  <div className="welcome-identity">
-                    <span className="welcome-mark">
-                      <BrandMark size={64} />
-                    </span>
-                    <span className="welcome-wordmark">
-                      opsis<span>.</span>
-                    </span>
-                  </div>
-                  <h2>See what you mean.</h2>
-                  <p className="welcome-description">
-                    Turn a question into a diagram you can explore.
-                  </p>
-                  <h3>Start with a question</h3>
-                  <ul aria-label="Suggested questions">
-                    {[
-                      'How does a vaccine train the immune system?',
-                      'What happens when I tap my card to pay?',
-                      'How does the water cycle work?',
-                    ].map((question) => (
-                      <li key={question}>
-                        <button
-                          disabled={busy}
-                          onClick={() => {
-                            setPrompt(question);
-                            focusPrompt();
-                          }}
-                        >
-                          <span>{question}</span>
-                          <ArrowUpRight size={15} aria-hidden />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+                <CanvasWelcome
+                  busy={busy}
+                  onQuestion={(question) => {
+                    setPrompt(question);
+                    focusPrompt();
+                  }}
+                />
               )}
               <span className="canvas-coordinate">
                 OPSIS / VISUAL FIELD{' '}
