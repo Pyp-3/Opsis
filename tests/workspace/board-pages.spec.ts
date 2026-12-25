@@ -232,3 +232,39 @@ test('chat answers on a new page, exports cover every page, and guests explore a
     await viewerContext.close();
   }
 });
+
+test('duplicate a page as one edit, change the copy and reopen a hidden duplicate', async ({
+  page,
+}) => {
+  await signUp(page);
+  await openEmailExample(page);
+  const [entry] = await (await page.request.get('/v1/boards')).json();
+  const read = async () =>
+    (await (await page.request.get('/v1/boards/' + entry.id)).json()).snapshot.board;
+  await page.getByRole('button', { name: 'Duplicate page', exact: true }).click();
+  await expect(pageList(page)).toHaveAttribute('aria-label', /Page 2 of 2: Copy of Page 1/);
+  await expect(concepts(page)).toHaveCount(5);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(pager(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(pager(page)).toContainText('2 / 2');
+  await page.locator('[data-id="sender"]').click();
+  await page.getByLabel('Personal notes').fill('Only in the variant');
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await pageList(page).click();
+  await page.getByRole('button', { name: 'Hide page 2 from viewers' }).click();
+  await page.getByRole('button', { name: 'Duplicate page 2' }).click();
+  await expect(pager(page)).toContainText('3 / 3');
+  await expect.poll(async () => (await read()).pages?.length).toBe(3);
+  const board = await read();
+  expect(board.nodes[0].notes).toBeUndefined();
+  expect(board.pages[2].content.nodes[0].notes).toBe('Only in the variant');
+  expect(board.pages[2].hidden).toBe(true);
+  expect(board.pages[2].id).not.toBe(board.pages[1].id);
+  await page.reload();
+  await expect(pager(page)).toContainText('3 / 3');
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await page.locator('[data-id="sender"]').click();
+  await expect(page.getByLabel('Personal notes')).toHaveValue('');
+});

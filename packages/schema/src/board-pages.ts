@@ -152,6 +152,35 @@ export function addBoardPage(
   return assembleBoardPages(boardMetadataOf(board), pages);
 }
 
+/**
+ * Copy a page immediately after its source. Object IDs are local to a page, so retaining
+ * them keeps edges, process inputs and footnotes attached. Only the page link is new.
+ */
+export function duplicateBoardPage(
+  board: BoardDocument,
+  sourceId: string | null,
+  id: string,
+  firstPageId?: string,
+): BoardDocument {
+  const source = board.pages?.find((page) => page.id === sourceId);
+  if (board.pages ? !source : sourceId !== null) throw new Error('That page no longer exists.');
+  const title = `Copy of ${(source?.title ?? 'Page 1').slice(0, 52).trimEnd()}`;
+  const added = addBoardPage(
+    board,
+    { id, title },
+    {
+      after: sourceId,
+      ...(firstPageId ? { firstPage: { id: firstPageId, title: 'Page 1' } } : {}),
+    },
+  );
+  // Board documents contain only JSON data, including in the embedded desktop VM.
+  const content: BoardPageContent = JSON.parse(
+    JSON.stringify(pageContentOf(boardPage(board, sourceId))),
+  );
+  const copy = withBoardPage(added, id, { ...boardPage(added, id), ...content });
+  return source?.hidden ? updateBoardPage(copy, id, { hidden: true }) : copy;
+}
+
 /** Removing the last page is refused; removing the only visible page shows the next one. */
 export function removeBoardPage(board: BoardDocument, pageId: string): BoardDocument {
   const pages = pagesWithContent(board).filter((page) => page.id !== pageId);

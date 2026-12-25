@@ -6,6 +6,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CopyPlus,
   Eye,
   EyeOff,
   Link2,
@@ -17,6 +18,7 @@ import {
 import {
   addBoardPage,
   boardPages,
+  duplicateBoardPage,
   MAX_BOARD_PAGES,
   moveBoardPage,
   removeBoardPage,
@@ -109,7 +111,16 @@ export function BoardPages({
     );
     if (added) onOpen(id, 'next');
   };
-  const copy = (id: string) =>
+  const duplicate = (sourceId: string | null) => {
+    const id = newPageId();
+    if (
+      !change(() => duplicateBoardPage(board, sourceId, id, board.pages ? undefined : newPageId()))
+    )
+      return;
+    if (menu.current) menu.current.open = false;
+    onOpen(id, 'next');
+  };
+  const copyLink = (id: string) =>
     void navigator.clipboard?.writeText(pageLink(boardId, id)).then(() => {
       setCopied(id);
       setTimeout(() => setCopied((value) => (value === id ? null : value)), 1600);
@@ -120,6 +131,14 @@ export function BoardPages({
       <div className="board-pages is-single">
         <button type="button" onClick={add} title="Add a page to this board">
           <Plus size={14} aria-hidden /> <span className="button-label">Add page</span>
+        </button>
+        <button
+          type="button"
+          aria-label="Duplicate page"
+          title="Duplicate page"
+          onClick={() => duplicate(null)}
+        >
+          <CopyPlus size={14} aria-hidden />
         </button>
       </div>
     ) : null;
@@ -243,9 +262,18 @@ export function BoardPages({
                     </button>
                     <button
                       type="button"
+                      aria-label={`Duplicate page ${at + 1}`}
+                      title="Duplicate page"
+                      disabled={pages.length >= MAX_BOARD_PAGES}
+                      onClick={() => duplicate(page.id)}
+                    >
+                      <CopyPlus size={14} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
                       aria-label={`Copy link to page ${at + 1}`}
                       title={page.hidden ? 'Copy this hidden page’s link' : 'Copy page link'}
-                      onClick={() => copy(page.id)}
+                      onClick={() => copyLink(page.id)}
                     >
                       {copied === page.id ? <Check size={14} /> : <Link2 size={14} />}
                     </button>

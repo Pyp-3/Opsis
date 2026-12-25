@@ -7,6 +7,8 @@ import {
   changedBoardPage,
   compareBoards,
   createEmptyBoard,
+  duplicateBoardPage,
+  MAX_BOARD_PAGES,
   everyBoardPage,
   mapBoardPages,
   moveBoardPage,
@@ -257,5 +259,55 @@ describe('board pages', () => {
       'Page 3 (Roadmap) · Position launch',
       'Page 3 (Roadmap) · Drawing note',
     ]);
+  });
+});
+
+describe('duplicate page', () => {
+  const COPY = 'copy-page-00004';
+  it('makes an ordinary board into two independent pages with its original content', () => {
+    const result = duplicateBoardPage(cover, null, COPY, FIRST);
+    expect(boardPages(result).map((page) => page.title)).toEqual(['Page 1', 'Copy of Page 1']);
+    expect(boardPage(result, COPY)).toEqual(cover);
+    boardPage(result, COPY).nodes[0]!.label = 'New idea';
+    expect(boardPage(result, FIRST)).toEqual(cover);
+    expect(cover.nodes[0]!.label).toBe('Idea');
+  });
+
+  it('keeps hidden pages and their copies private with independent links and references', () => {
+    const board = pitch();
+    const source = boardPage(board, THIRD);
+    const hidden = updateBoardPage(
+      withBoardPage(board, THIRD, {
+        ...source,
+        info: {
+          text: 'See the schedule',
+          footnotes: [{ id: 'item', target: { kind: 'drawing', id: 'note' }, text: 'Tentative' }],
+        },
+      }),
+      THIRD,
+      { hidden: true, title: 'x'.repeat(60) },
+    );
+    const result = duplicateBoardPage(hidden, THIRD, COPY);
+    expect(BoardDocumentSchema.parse(result)).toEqual(result);
+    expect(boardPage(result, COPY)).toEqual(boardPage(hidden, THIRD));
+    expect(boardPage(result, COPY).drawings).not.toBe(source.drawings);
+    expect(boardPages(readerBoard(result, THIRD)).map((page) => page.id)).toEqual([FIRST, THIRD]);
+    expect(boardPages(readerBoard(result, COPY)).map((page) => page.id)).toEqual([FIRST, COPY]);
+    expect(boardPages(duplicateBoardPage(board, SECOND, COPY)).map((page) => page.id)).toEqual([
+      FIRST,
+      SECOND,
+      COPY,
+      THIRD,
+    ]);
+  });
+
+  it('rejects a missing source, reused link and full board without losing any pages', () => {
+    let board = pitch();
+    expect(() => duplicateBoardPage(board, 'missing-page', COPY)).toThrow(/no longer exists/);
+    expect(() => duplicateBoardPage(board, FIRST, THIRD)).toThrow(/unique/);
+    for (let i = 3; i < MAX_BOARD_PAGES; i++)
+      board = addBoardPage(board, { id: 'more-pages-00' + i, title: 'More' });
+    expect(() => duplicateBoardPage(board, FIRST, COPY)).toThrow(/at most/);
+    expect(board.pages).toHaveLength(MAX_BOARD_PAGES);
   });
 });
