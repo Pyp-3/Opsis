@@ -97,7 +97,7 @@ export const ModelPartSchema = z
     rotation: vector(coordinate),
     assembly: z.string().trim().min(1).max(48).optional(),
     material: z.enum(['aluminum', 'steel', 'pine', 'PLA', 'glass']).optional(),
-    color: z.string().regex(/^#[0-9a-f]{6}$/i),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   })
   .strict();
 export type ModelPart = z.infer<typeof ModelPartSchema>;

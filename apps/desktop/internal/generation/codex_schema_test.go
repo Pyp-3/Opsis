@@ -130,3 +130,42 @@ func TestNativeCodexDeadlineIsNotReportedAsLoginFailure(t *testing.T) {
 		t.Fatalf("deadline: status %d attempts %d body %s", result.Status, fake.attempts, result.Body)
 	}
 }
+
+func TestNativeModelProposalUsesStrictGeometrySchemaAndLocalActions(t *testing.T) {
+	fake := &codexSchemaRunner{fakeRunner: fakeRunner{t: t, graph: `{
+    "reply":"Hinged plate", "remove":[], "moves":null,
+    "upsert":[{"id":"plate","shape":"extrusion","name":"Plate","size":[60,40,4],
+      "position":[0,20,0],"rotation":[0,0,0],"color":"#ffaa33","material":"steel",
+      "assembly":"Fixture","profile":[[0,0],[60,0],[60,40],[0,40]],
+      "operation":null,"link":null,"clear":null,
+      "joint":{"kind":"hinge","axis":"Y","pivot":[-30,0,0],"travel":90,"period":2}}],
+    "actions":{"simulateAt":1,"inspect":{"part":"plate","assembly":null,"distanceTo":null},"explode":null,"exports":["stl","csv"]}}`}}
+	file := filepath.Join(t.TempDir(), "codex"+executableSuffix)
+	if err := os.WriteFile(file, []byte("fake"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OPSIS_CODEX_BIN", file)
+	result := request(t, engineFor(t, fake), map[string]any{"agent": "codex", "prompt": "Hinge a steel plate and show mass",
+		"modelEdit": map[string]any{"scene": map[string]any{"version": 1, "parts": []any{}}}})
+	if result.Status != 200 || !fake.sawSchema || fake.sawArrow || fake.attempts != 1 {
+		t.Fatalf("model proposal failed: %d %s", result.Status, result.Body)
+	}
+	var answer struct {
+		Scene struct {
+			Parts []struct {
+				Shape string
+				Joint struct{ Kind string }
+			}
+		}
+		Actions struct {
+			SimulateAt float64
+			Exports    []string
+		}
+	}
+	if err := json.Unmarshal(result.Body, &answer); err != nil {
+		t.Fatal(err)
+	}
+	if len(answer.Scene.Parts) != 1 || answer.Scene.Parts[0].Shape != "extrusion" || answer.Scene.Parts[0].Joint.Kind != "hinge" || answer.Actions.SimulateAt != 1 || strings.Join(answer.Actions.Exports, ",") != "stl,csv" {
+		t.Fatalf("unexpected model response: %s", result.Body)
+	}
+}

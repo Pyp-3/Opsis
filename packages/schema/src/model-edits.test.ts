@@ -1,0 +1,119 @@
+import { expect, it } from 'vitest';
+import { modelPart, resolvedSize, type ModelScene } from './model-scene';
+import { proposeModel } from './model-edits';
+
+const base = { ...modelPart('base', 'box', 0), assembly: 'Frame', material: 'steel' as const };
+const bore = {
+  ...modelPart('bore', 'cylinder', 1),
+  assembly: 'Frame',
+  link: { source: 'base', axis: 'X' as const, ratio: 0.5 },
+};
+const scene: ModelScene = { version: 1, parts: [base, bore] };
+const edit = { reply: 'Updated', remove: [], upsert: [] };
+const joint = { kind: 'hinge', axis: 'Y', travel: 90, pivot: [0, 0, 0], period: 2 };
+
+it('resolves forward references and translates a whole cut assembly in a single proposal', () => {
+  const { scene: next, actions } = proposeModel(
+    { version: 1, parts: [] },
+    {
+      ...edit,
+      upsert: [
+        {
+          ...base,
+          shape: 'extrusion',
+          profile: [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+          ],
+          operation: { kind: 'intersect', tool: bore.id },
+          joint,
+        },
+        bore,
+      ],
+      moves: [{ assembly: 'Frame', delta: [10, 0, 0] }],
+      actions: {
+        inspect: { assembly: 'Frame' },
+        exports: ['dxf', 'stl', 'csv', 'glb'],
+        simulateAt: 2,
+      },
+    },
+  );
+  expect(next.parts[0]).toMatchObject({
+    position: [10, 50, 0],
+    joint,
+    operation: { kind: 'intersect', tool: bore.id },
+  });
+  expect(next.parts[1]?.position).toEqual([135, 50, 0]);
+  expect(resolvedSize(next.parts[1]!, next.parts)).toEqual([50, 100, 100]);
+  expect(actions?.simulateAt).toBe(2);
+  expect(base.position).toEqual([0, 50, 0]);
+});
+
+it('preserves unspecified features, freezes released dimensions and detaches deleted tools', () => {
+  const { scene: cut } = proposeModel(scene, {
+    ...edit,
+    upsert: [{ id: 'base', joint, operation: { kind: 'subtract', tool: 'bore' } }],
+  });
+  const { scene: released } = proposeModel(cut, {
+    ...edit,
+    upsert: [
+      { id: 'base', clear: ['joint', 'material'] },
+      { id: 'bore', clear: ['link'] },
+    ],
+  });
+  expect(released.parts[0]?.operation?.tool).toBe('bore');
+  expect(released.parts[0]?.material).toBeUndefined();
+  expect(released.parts[0]?.joint).toBeUndefined();
+  expect(released.parts[1]?.size[0]).toBe(50);
+  expect(released.parts[1]?.link).toBeUndefined();
+  expect(proposeModel(cut, { ...edit, remove: ['bore'] }).scene.parts).toEqual([
+    { ...base, joint },
+  ]);
+  const [orphan] = proposeModel(scene, { ...edit, remove: ['base'] }).scene.parts;
+  expect(orphan?.link).toBeUndefined();
+  expect(orphan?.size[0]).toBe(50);
+});
+
+it.each([
+  { remove: ['base'], upsert: [base] },
+  { upsert: [{ id: 'unknown', color: '#124578' }] },
+  {
+    upsert: [
+      {
+        id: 'base',
+        shape: 'extrusion',
+        profile: [
+          [0, 0],
+          [1, 1],
+          [1, 0],
+        ],
+      },
+    ],
+  },
+  { upsert: [{ id: 'base', link: { source: 'bore', ratio: 1, axis: 'X' } }] },
+  {
+    upsert: [
+      { id: 'base', operation: { kind: 'subtract', tool: 'bore' } },
+      { id: 'bore', joint },
+    ],
+  },
+  { upsert: [{ id: 'base', material: 'PLA', clear: ['material'] }] },
+  { upsert: [{ id: 'base', mesh: { faces: [] } }] },
+  { moves: [{ assembly: 'Missing', delta: [10, 0, 0] }] },
+  { moves: [{ assembly: 'Frame', delta: [100000, 0, 0] }] },
+  { actions: { simulateAt: 1 } },
+  { upsert: [{ id: 'base', joint }], actions: { simulateAt: 2.1 } },
+  { actions: { inspect: { distanceTo: 'bore' } } },
+  { actions: { inspect: { part: 'unknown' } } },
+  {
+    upsert: [{ id: 'base', operation: { kind: 'subtract', tool: 'bore' } }],
+    actions: { inspect: { part: 'bore' } },
+  },
+  { actions: { exports: ['step'] } },
+  { actions: { exports: ['stl'], path: 'model.stl' } },
+])('refuses invalid batches without mutating the supplied scene %#', (invalid) => {
+  const before = JSON.stringify(scene);
+  expect(() => proposeModel(scene, { ...edit, ...invalid })).toThrow();
+  expect(JSON.stringify(scene)).toBe(before);
+});

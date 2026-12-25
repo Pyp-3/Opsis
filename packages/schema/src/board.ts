@@ -323,7 +323,11 @@ export const BoardRequestSchema = z
   .object({
     prompt: z.string().trim().min(1).max(4000),
     modelEdit: z
-      .object({ scene: ModelSceneSchema, selected: PartIdSchema.optional() })
+      .object({
+        scene: ModelSceneSchema,
+        selected: PartIdSchema.optional(),
+        attached: PartIdSchema.optional(),
+      })
       .strict()
       .optional(),
     conversation: z.array(ConversationMessageSchema).max(CHAT_CONVERSATION_WINDOW).optional(),
