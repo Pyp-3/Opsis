@@ -53,18 +53,11 @@ func (s *Server) organizationRoutes() {
 		if err := s.body(w, r, "tags", &body); err != nil {
 			return invalidBody(err, invalidTags)
 		}
-		tx, err := s.db.BeginTx(r.Context(), nil)
+		tx, _, err := s.beginOwnerEdit(r.Context(), id, user.ID)
 		if err != nil {
 			return err
 		}
 		defer tx.Rollback()
-		board, err := s.readBoard(tx, id)
-		if err != nil {
-			return err
-		}
-		if board == nil || board.OwnerID.String != user.ID {
-			return boardMissing()
-		}
 		if _, err := tx.Exec(`DELETE FROM board_tags WHERE board_id=?`, id); err != nil {
 			return err
 		}

@@ -1,3 +1,5 @@
+import { AccountPreferences } from './persistence/account-preferences.js';
+import { ChatStore } from './persistence/chat-store.js';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import Database from 'better-sqlite3';
@@ -14,7 +16,6 @@ import {
   prepareCollectionImport,
   MAX_BOARD_COLLECTIONS,
   type CollectionSharing,
-  type BoardChatThread,
   type BoardVisibility,
   boardBacklinks,
   snapshotImageIds,
@@ -55,45 +56,14 @@ function databasePath(path: string): string {
 
 /** SQLite persistence for accounts, owned boards and revision history. */
 export class ApiStore {
-  listChatThreads(userId: string, boardId: string) {
-    const rows = this.sqlite
-      .prepare(
-        'SELECT document,revision,updated_at AS updatedAt FROM board_chat_threads WHERE user_id=? AND board_id=? ORDER BY updated_at DESC',
-      )
-      .all(userId, boardId) as { document: string; revision: number; updatedAt: number }[];
-    return rows.map(({ document, ...metadata }) => ({
-      ...(JSON.parse(document) as BoardChatThread),
-      ...metadata,
-    }));
-  }
-
-  saveChatThread(userId: string, boardId: string, thread: BoardChatThread, revision: number) {
-    return this.sqlite.transaction(() => {
-      const threads = this.listChatThreads(userId, boardId);
-      const before = threads.find((item) => item.id === thread.id);
-      if ((before?.revision ?? 0) !== revision) return 'conflict' as const;
-      if (!before && threads.length >= 30) return 'limit' as const;
-      if (before && (before.agent !== thread.agent || before.model !== thread.model))
-        return 'conflict' as const;
-      const updatedAt = Date.now();
-      this.sqlite
-        .prepare(
-          'INSERT INTO board_chat_threads VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,board_id,id) DO UPDATE SET document=excluded.document,revision=excluded.revision,updated_at=excluded.updated_at',
-        )
-        .run(userId, boardId, thread.id, JSON.stringify(thread), revision + 1, updatedAt);
-      return { ...thread, revision: revision + 1, updatedAt };
-    })();
-  }
-
-  deleteChatThread(userId: string, boardId: string, id: string) {
-    this.sqlite
-      .prepare('DELETE FROM board_chat_threads WHERE user_id=? AND board_id=? AND id=?')
-      .run(userId, boardId, id);
-  }
+  readonly chat: ChatStore;
+  readonly preferences: AccountPreferences;
   private readonly sqlite: Database.Database;
 
   constructor(path: string) {
     this.sqlite = new Database(databasePath(path));
+    this.preferences = new AccountPreferences(this.sqlite);
+    this.chat = new ChatStore(this.sqlite);
     try {
       this.sqlite.pragma('journal_mode = WAL');
       this.sqlite.pragma('foreign_keys = ON');
@@ -654,56 +624,6 @@ export class ApiStore {
         .run(collectionId, boardId);
       return 'saved' as const;
     })();
-  }
-
-  /** Validated JSON per key; see ACCOUNT_SETTING_SCHEMAS. */
-  listAccountSettings(userId: string) {
-    const rows = this.sqlite
-      .prepare('SELECT key, value FROM account_settings WHERE user_id=?')
-      .all(userId) as { key: string; value: string }[];
-    return Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.value) as unknown]));
-  }
-
-  saveAccountSetting(userId: string, key: string, value: unknown) {
-    this.sqlite
-      .prepare(
-        `INSERT INTO account_settings (user_id, key, value, updated_at) VALUES (?,?,?,?)
-         ON CONFLICT(user_id, key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`,
-      )
-      .run(userId, key, JSON.stringify(value), Date.now());
-  }
-
-  /** The account's usage records, oldest first. */
-  listUsageRecords(userId: string) {
-    const rows = this.sqlite
-      .prepare('SELECT record FROM usage_records WHERE user_id=? ORDER BY at, rowid')
-      .all(userId) as { record: string }[];
-    return rows.map((row) => JSON.parse(row.record) as unknown);
-  }
-
-  /** Adds a record, keeping only the newest `limit`. A repeated id is ignored. */
-  addUsageRecord(
-    userId: string,
-    record: { id: string; at: number; boardId?: string | undefined },
-    limit: number,
-  ) {
-    this.sqlite.transaction(() => {
-      this.sqlite
-        .prepare(
-          'INSERT OR IGNORE INTO usage_records (id, user_id, at, board_id, record) VALUES (?,?,?,?,?)',
-        )
-        .run(record.id, userId, record.at, record.boardId ?? null, JSON.stringify(record));
-      this.sqlite
-        .prepare(
-          `DELETE FROM usage_records WHERE user_id=? AND id NOT IN (
-             SELECT id FROM usage_records WHERE user_id=? ORDER BY at DESC, rowid DESC LIMIT ?)`,
-        )
-        .run(userId, userId, limit);
-    })();
-  }
-
-  clearUsageRecords(userId: string) {
-    this.sqlite.prepare('DELETE FROM usage_records WHERE user_id=?').run(userId);
   }
 
   private ownerTags(ownerId: string) {

@@ -33,14 +33,14 @@ export function registerBoardChat(
   };
   app.get('/v1/boards/:id/chat', async (request, reply) => {
     const scope = authorize(request, reply);
-    return scope ? store.listChatThreads(scope.userId, scope.boardId) : reply;
+    return scope ? store.chat.listChatThreads(scope.userId, scope.boardId) : reply;
   });
   app.put('/v1/boards/:id/chat', async (request, reply) => {
     const scope = authorize(request, reply);
     if (!scope) return reply;
     const body = BoardChatWriteSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ message: 'Invalid chat thread.' });
-    const result = store.saveChatThread(
+    const result = store.chat.saveChatThread(
       scope.userId,
       scope.boardId,
       body.data.thread,
@@ -60,7 +60,7 @@ export function registerBoardChat(
     const scope = authorize(request, reply);
     if (!scope) return reply;
     const id = (request.params as { threadId: string }).threadId;
-    store.deleteChatThread(scope.userId, scope.boardId, id);
+    store.chat.deleteChatThread(scope.userId, scope.boardId, id);
     const key = sessionKey(scope.userId, id);
     if (key) await removeThreadSessions([key]);
     return reply.code(204).send();

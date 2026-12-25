@@ -35,15 +35,11 @@ func (s *Server) chatRoutes() {
 		if !s.validID(id) {
 			return "", "", boardMissing()
 		}
-		board, err := s.readBoard(s.db, id)
+		board, _, err := s.readVisibleBoard(id, who.User.ID)
 		if err != nil {
 			return "", "", err
 		}
-		editor, err := isBoardEditor(s.db, id, who.User.ID)
-		if err != nil {
-			return "", "", err
-		}
-		if board == nil || (board.OwnerID.String != who.User.ID && (board.Archived || (board.Visibility == "private" && !editor))) {
+		if board == nil {
 			return "", "", boardMissing()
 		}
 		return who.User.ID, id, nil

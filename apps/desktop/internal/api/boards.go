@@ -55,15 +55,11 @@ func (s *Server) boardRoutes() {
 		if !s.validID(id) {
 			return failure(400, "Invalid board ID.")
 		}
-		board, err := s.readBoard(s.db, id)
+		board, editor, err := s.readVisibleBoard(id, user.ID)
 		if err != nil {
 			return err
 		}
-		editor, err := isBoardEditor(s.db, id, user.ID)
-		if err != nil {
-			return err
-		}
-		if board == nil || (board.OwnerID.String != user.ID && (board.Archived || (board.Visibility == "private" && !editor))) {
+		if board == nil {
 			return boardMissing()
 		}
 		view := board.view(user)
@@ -209,18 +205,11 @@ func (s *Server) boardRoutes() {
 		if err := s.body(w, r, "update", &body); err != nil {
 			return invalidBody(err, "Invalid board name or revision.")
 		}
-		tx, err := s.db.BeginTx(r.Context(), nil)
+		tx, board, err := s.beginOwnerEdit(r.Context(), id, user.ID)
 		if err != nil {
 			return err
 		}
 		defer tx.Rollback()
-		board, err := s.readBoard(tx, id)
-		if err != nil {
-			return err
-		}
-		if board == nil || board.OwnerID.String != user.ID {
-			return boardMissing()
-		}
 		if board.Revision != body.Revision {
 			return failure(409, "This board changed in another tab. Reopen the board manager and retry.")
 		}
@@ -272,18 +261,11 @@ func (s *Server) boardRoutes() {
 		if err := s.body(w, r, "delete", &body); err != nil {
 			return invalidBody(err, "Invalid board ID or revision.")
 		}
-		tx, err := s.db.BeginTx(r.Context(), nil)
+		tx, board, err := s.beginOwnerEdit(r.Context(), id, user.ID)
 		if err != nil {
 			return err
 		}
 		defer tx.Rollback()
-		board, err := s.readBoard(tx, id)
-		if err != nil {
-			return err
-		}
-		if board == nil || board.OwnerID.String != user.ID {
-			return boardMissing()
-		}
 		if board.Revision != body.Revision {
 			return failure(409, "This board changed in another tab. Reopen the board manager before deleting.")
 		}

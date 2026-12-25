@@ -196,15 +196,11 @@ func (s *Server) imageRoutes() {
 		if !s.validID(id) {
 			return imageMissing()
 		}
-		board, err := s.readBoard(s.db, id)
+		board, _, err := s.readVisibleBoard(id, user.ID)
 		if err != nil {
 			return err
 		}
-		editor, err := isBoardEditor(s.db, id, user.ID)
-		if err != nil {
-			return err
-		}
-		if board == nil || (board.OwnerID.String != user.ID && (board.Archived || (board.Visibility == "private" && !editor))) {
+		if board == nil {
 			return imageMissing()
 		}
 		return s.sendImage(w, id, r.PathValue("image"))

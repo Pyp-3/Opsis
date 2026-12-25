@@ -293,18 +293,11 @@ func (s *Server) collectionRoutes() {
 		if err := s.body(w, r, "collectionAssignment", &body); err != nil {
 			return invalidBody(err, "Invalid board or collection.")
 		}
-		tx, err := s.db.BeginTx(r.Context(), nil)
+		tx, _, err := s.beginOwnerEdit(r.Context(), id, user.ID)
 		if err != nil {
 			return err
 		}
 		defer tx.Rollback()
-		board, err := s.readBoard(tx, id)
-		if err != nil {
-			return err
-		}
-		if board == nil || board.OwnerID.String != user.ID {
-			return boardMissing()
-		}
 		if body.CollectionID != nil {
 			owned, err := ownsCollection(tx, *body.CollectionID, user.ID)
 			if err != nil {

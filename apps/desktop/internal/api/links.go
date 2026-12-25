@@ -16,15 +16,11 @@ func (s *Server) linkRoutes() {
 		if !s.validID(id) {
 			return failure(400, "Invalid board ID.")
 		}
-		board, err := s.readBoard(s.db, id)
+		board, _, err := s.readVisibleBoard(id, user.ID)
 		if err != nil {
 			return err
 		}
-		editor, err := isBoardEditor(s.db, id, user.ID)
-		if err != nil {
-			return err
-		}
-		if board == nil || (board.OwnerID.String != user.ID && (board.Archived || (board.Visibility == "private" && !editor))) {
+		if board == nil {
 			return boardMissing()
 		}
 		// Candidates mention the board's ID; the shared rule finds the linking concepts on every
