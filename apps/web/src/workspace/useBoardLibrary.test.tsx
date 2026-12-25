@@ -253,3 +253,63 @@ it('ignores access changes when an interaction starts while the response body is
   });
   expect(result.current.access).toBe('owner');
 });
+
+it('ignores an older board open that completes after the next selection', async () => {
+  const initial = { id: crypto.randomUUID(), revision: 1, snapshot, error: '' };
+  const older = crypto.randomUUID();
+  const newer = crypto.randomUUID();
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const fetchBoard = vi.fn(async (url: string) => {
+    if (url === '/v1/boards') return Response.json([]);
+    if (url.endsWith(older)) return pending;
+    return Response.json({ ...initial, id: newer });
+  });
+  vi.stubGlobal('fetch', fetchBoard);
+  const { result } = renderHook(() => {
+    const history = useBoardHistory(snapshot);
+    return useBoardLibrary(initial, history.snapshot, history.replace, true);
+  });
+  let first!: Promise<boolean>;
+  act(() => {
+    first = result.current.open(older);
+  });
+  await waitFor(() => expect(fetchBoard).toHaveBeenCalledWith('/v1/boards/' + older, undefined));
+  await act(async () => {
+    expect(await result.current.open(newer)).toBe(true);
+  });
+  await act(async () => {
+    finish(Response.json({ ...initial, id: older }));
+    await first;
+  });
+  expect(result.current.activeId).toBe(newer);
+  expect(restoreLibrary().id).toBe(newer);
+  expect(await first).toBe(false);
+});
+
+it('keeps the newer listing when the initial refresh returns late', async () => {
+  const initial = { id: crypto.randomUUID(), revision: 1, snapshot, error: '' };
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const entry = { id: initial.id, title: 'Latest', revision: 2, updatedAt: 2 };
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockReturnValueOnce(pending)
+      .mockResolvedValue(Response.json([entry])),
+  );
+  const { result } = renderHook(() => useBoardLibrary(initial, snapshot, vi.fn(), true));
+  await act(async () => {
+    await result.current.refresh();
+  });
+  await act(async () => {
+    finish(Response.json([]));
+    await pending;
+  });
+  expect(result.current.entries).toEqual([entry]);
+});

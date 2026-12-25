@@ -54,7 +54,11 @@ export function useBoardLibrary(
     pausedRef.current = paused;
   }, [snapshot, paused]);
 
+  // Polling, mount and manual refreshes can overlap. Publish listings in request order.
+  const listRequest = useRef(0);
+  const publishedList = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++listRequest.current;
     const response = await boardLibraryApi.list();
     if (response.status === 401) {
       window.dispatchEvent(new Event(AUTH_EXPIRED));
@@ -62,7 +66,10 @@ export function useBoardLibrary(
     }
     if (!response.ok) throw new Error('Saved-board service unavailable.');
     const next = List.parse(await response.json());
-    setEntries((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
+    if (request > publishedList.current) {
+      publishedList.current = request;
+      setEntries((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
+    }
     return next;
   }, []);
   useEffect(() => {
@@ -298,11 +305,15 @@ export function useBoardLibrary(
     return () => clearTimeout(timer);
   }, [snapshot, save, initial.error, remember]);
 
+  // Saves are serialized, but reads after a save can finish out of order.
+  const openRequest = useRef(0);
   const open = useCallback(
     async (id?: string, page?: string | null) => {
+      const request = ++openRequest.current;
       setSwitching(true);
       try {
         await save();
+        if (request !== openRequest.current) return false;
         const entry = id
           ? await (async () => {
               const response = await boardLibraryApi.read(id, page);
@@ -314,6 +325,7 @@ export function useBoardLibrary(
               revision: 0,
               snapshot: { board: null, past: [], future: [] } as BoardSnapshot,
             };
+        if (request !== openRequest.current) return false;
         active.current = { id: entry.id, revision: entry.revision };
         revealedPage.current = id ? (page ?? null) : null;
         current.current = entry.snapshot;
@@ -331,10 +343,11 @@ export function useBoardLibrary(
         setError(warning);
         return true;
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not switch boards.');
+        if (request === openRequest.current)
+          setError(e instanceof Error ? e.message : 'Could not switch boards.');
         return false;
       } finally {
-        setSwitching(false);
+        if (request === openRequest.current) setSwitching(false);
       }
     },
     [save, replace, setAccess, remember],
