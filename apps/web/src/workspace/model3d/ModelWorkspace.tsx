@@ -32,12 +32,12 @@ export function ModelWorkspace({
   undo,
   redo,
 }: {
-  agents: ModelAgents;
+  agents?: ModelAgents;
   board: BoardDocument | null;
   editable: boolean;
-  commit: (next: BoardDocument) => void;
-  undo: (() => void) | null;
-  redo: (() => void) | null;
+  commit?: (next: BoardDocument) => void;
+  undo?: (() => void) | null;
+  redo?: (() => void) | null;
 }) {
   const scene = board?.model3d ?? empty;
   const [selection, select] = useState<string | null>(scene.parts[0]?.id ?? null);
@@ -51,7 +51,7 @@ export function ModelWorkspace({
   const solids = useMemo(() => buildSolids(visible.parts), [visible]);
   const display = useMemo(() => explode(solids, spread / 100), [solids, spread]);
   function change(next: ModelScene) {
-    if (!editable) return;
+    if (!editable || !commit) return;
     const checked = ModelSceneSchema.safeParse(next);
     if (!checked.success) {
       setError(checked.error.issues[0]?.message ?? 'Invalid part.');
@@ -120,7 +120,7 @@ export function ModelWorkspace({
           selected={part?.id ?? null}
           select={select}
         />
-        {editable && (
+        {editable && agents && (
           <ModelAssistant
             agents={agents}
             scene={scene}

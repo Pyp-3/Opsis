@@ -163,3 +163,29 @@ test('exports parts and geometry, reviews a closed STL and restores the imported
   await page.getByRole('tab', { name: 'Model', exact: true }).click();
   await expect(panel.getByText('2 / 64')).toBeVisible();
 });
+
+test('a signed-out reader can orbit a linked model but has no editing controls', async ({
+  page,
+  browser,
+}) => {
+  await start(page);
+  await page.getByText('Add cylinder').click();
+  await expect.poll(async () => (await read(page))?.parts[0].shape).toBe('cylinder');
+  const [entry] = await (await page.request.get('/v1/boards')).json();
+  const response = await page.request.patch('/v1/boards/' + entry.id, {
+    data: { revision: entry.revision, visibility: 'link' },
+  });
+  expect(response.ok()).toBe(true);
+  const guest = await browser.newPage();
+  try {
+    await guest.goto('/canvas?board=' + entry.id);
+    await guest.getByRole('tab', { name: 'Model', exact: true }).click();
+    await expect(guest.getByLabel('3D model viewport')).toBeVisible();
+    await expect(guest.getByLabel('size X')).toBeDisabled();
+    await expect(guest.getByText('Add box')).toHaveCount(0);
+    await expect(guest.getByLabel('Ask for a 3D model')).toHaveCount(0);
+    await guest.getByRole('button', { name: 'Side', exact: true }).click();
+  } finally {
+    await guest.close();
+  }
+});

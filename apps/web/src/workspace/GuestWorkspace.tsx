@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { boardPage, resolvePageId } from '@opsis/schema';
 import { ReadOnlyBoard } from './ReadOnlyBoard';
-import { ReaderViewTabs } from './ReaderViewTabs';
+import { ReaderViewTabs, SharedModel, type ReaderView } from './ReaderViewTabs';
 import { InfoBook } from './InfoBook';
 import { apiFetch } from '../app-url';
 import { navigate } from '../router';
@@ -100,7 +100,7 @@ function GuestPublicBoard({ id, linkedPage }: { id: string; linkedPage: string |
   const path = `/v1/boards/${encodeURIComponent(id)}${linkedPage ? `?page=${encodeURIComponent(linkedPage)}` : ''}`;
   const state = useSharedBoard(path);
   const [requestedPage, setRequestedPage] = useState(linkedPage);
-  const [readerView, setReaderView] = useState<'canvas' | 'info'>('canvas');
+  const [readerView, setReaderView] = useState<ReaderView>('canvas');
   if (state.status === 'loading') return <p role="status">Opening the public board…</p>;
   if (state.status === 'missing')
     return <p role="alert">This public board is no longer available.</p>;
@@ -114,8 +114,16 @@ function GuestPublicBoard({ id, linkedPage }: { id: string; linkedPage: string |
       <h1>{board.title}</h1>
       <p>{board.description}</p>
       {state.updated && <p role="status">Board updated. Play again to hear the latest version.</p>}
-      <ReaderViewTabs view={readerView} onView={setReaderView} />
-      {readerView === 'info' ? (
+      <ReaderViewTabs
+        hasModel={!!board.model3d?.parts.length}
+        view={readerView}
+        onView={setReaderView}
+      />
+      {readerView === 'model' && board.model3d?.parts.length ? (
+        <div className="guest-info">
+          <SharedModel board={board} key={pageId} />
+        </div>
+      ) : readerView === 'info' ? (
         <div className="guest-info">
           <InfoBook
             document={fullBoard}
