@@ -44,3 +44,30 @@ describe('board comparison', () => {
     expect(compareBoards(before, before)).toEqual([]);
   });
 });
+
+it('shows drawing-only changes, playback order and narration during recovery', () => {
+  const before = BoardDocumentSchema.parse({
+    ...EMAIL_DEMO,
+    version: 2,
+    agent: 'demo',
+    positions: {},
+  });
+  const after = structuredClone(before);
+  after.nodes.reverse();
+  after.narration = 'Revised introduction';
+  after.drawings = [
+    {
+      id: 'caption',
+      shape: 'text',
+      text: 'Trial',
+      x: 5,
+      y: 8,
+      ink: 'gold',
+      line: 'solid',
+      strokeWidth: 2,
+    },
+  ];
+  expect(compareBoards(before, after).map((item) => item.label)).toEqual(
+    expect.arrayContaining(['Drawing caption', 'Concept order', 'narration']),
+  );
+});

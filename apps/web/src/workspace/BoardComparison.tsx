@@ -100,26 +100,40 @@ export function BoardComparison({ entries }: { entries: { id: string; title: str
         Compare saved content
       </button>
       {error && <p role="alert">{error}</p>}
-      {differences && (
-        <section aria-label="Comparison results">
-          <p>{differences.length} differences</p>
-          {differences.map((difference) => (
-            <details key={difference.label}>
-              <summary>{difference.label}</summary>
-              <div className="comparison-values">
-                <div>
-                  <h4>Before</h4>
-                  <pre>{difference.before}</pre>
-                </div>
-                <div>
-                  <h4>After</h4>
-                  <pre>{difference.after}</pre>
-                </div>
-              </div>
-            </details>
-          ))}
-        </section>
-      )}
+      {differences && <ComparisonResults differences={differences} />}
     </details>
+  );
+}
+
+export function ComparisonResults({
+  differences,
+  before = 'Before',
+  after = 'After',
+}: {
+  differences: BoardDifference[];
+  before?: string;
+  after?: string;
+}) {
+  return (
+    <section aria-label="Comparison results">
+      <p>
+        {differences.length} {differences.length === 1 ? 'difference' : 'differences'}
+      </p>
+      {differences.map((difference, index) => (
+        <details key={index}>
+          <summary>{difference.label}</summary>
+          <div className="comparison-values">
+            <div>
+              <h4>{before}</h4>
+              <pre>{difference.before}</pre>
+            </div>
+            <div>
+              <h4>{after}</h4>
+              <pre>{difference.after}</pre>
+            </div>
+          </div>
+        </details>
+      ))}
+    </section>
   );
 }

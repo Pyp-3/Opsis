@@ -1,3 +1,5 @@
+import { RecoveryReview } from './RecoveryReview';
+import { needsRecoveryReview, type RecoveryEntry } from './board-recovery';
 import { CanvasTools, CanvasWelcome } from './CanvasTools';
 import { useBoardNavigation } from './useBoardNavigation';
 import { prepareAnswerPages } from './prepareAnswerPages';
@@ -130,8 +132,12 @@ type WorkspaceProps = {
   settingsError?: string;
 };
 
-function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
-  const [initial] = useState(restoreLibrary);
+function BoardWorkspace({
+  user,
+  onSignOut,
+  settingsError,
+  initial,
+}: WorkspaceProps & { initial: RecoveryEntry }) {
   const boardHistory = useBoardHistory(initial.snapshot);
   const { history, snapshot, replace, begin } = boardHistory;
   // Everything below edits the open page; `pages.document` is the whole board.
@@ -1425,9 +1431,13 @@ function BoardWorkspace({ user, onSignOut, settingsError }: WorkspaceProps) {
 }
 
 export function Workspace(props: WorkspaceProps) {
+  // Resolve interrupted edits before mounting autosave, polling or deep-link navigation.
+  const [local] = useState(restoreLibrary);
+  const [initial, setInitial] = useState(() => (needsRecoveryReview(local) ? null : local));
+  if (!initial) return <RecoveryReview local={local} onOpen={setInitial} />;
   return (
     <ReactFlowProvider>
-      <BoardWorkspace {...props} />
+      <BoardWorkspace {...props} initial={initial} />
     </ReactFlowProvider>
   );
 }

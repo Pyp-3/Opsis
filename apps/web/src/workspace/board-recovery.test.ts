@@ -62,3 +62,14 @@ it('reports failure if neither recovery store can accept a write', async () => {
     'Browser recovery storage is full or unavailable.',
   );
 });
+
+it('reviews interrupted first saves and changed history, excluding clean boards and viewers', async () => {
+  const { needsRecoveryReview } = await import('./board-recovery');
+  const entry = { id: crypto.randomUUID(), revision: 1, error: '', snapshot };
+  expect(needsRecoveryReview(entry)).toBe(false);
+  expect(needsRecoveryReview({ ...entry, savedSnapshot: structuredClone(snapshot) })).toBe(false);
+  expect(needsRecoveryReview({ ...entry, revision: 0 })).toBe(true);
+  const dirty = { ...entry, savedSnapshot: { ...snapshot, past: [null] } };
+  expect(needsRecoveryReview(dirty)).toBe(true);
+  expect(needsRecoveryReview({ ...dirty, access: 'viewer' })).toBe(false);
+});

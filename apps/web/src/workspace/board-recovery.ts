@@ -25,7 +25,19 @@ export function writeRecovery(value: unknown) {
   }
   if (!saved) throw new Error('Browser recovery storage is full or unavailable.');
 }
-export function restoreLibrary(): z.infer<typeof BoardEntrySchema> & { error: string } {
+export type RecoveryEntry = z.infer<typeof BoardEntrySchema> & { error: string };
+
+export function needsRecoveryReview(entry: RecoveryEntry) {
+  if (entry.error || entry.access === 'viewer') return false;
+  const { board, past, future } = entry.snapshot;
+  if (!entry.revision) return !!board || !!past.length || !!future.length;
+  // A freshly opened board can have a revision but no separate baseline yet.
+  return (
+    !!entry.savedSnapshot && JSON.stringify(entry.snapshot) !== JSON.stringify(entry.savedSnapshot)
+  );
+}
+
+export function restoreLibrary(): RecoveryEntry {
   try {
     const raw = sessionStorage.getItem(RECOVERY) ?? localStorage.getItem(RECOVERY);
     if (raw) return { ...BoardEntrySchema.parse(JSON.parse(raw)), error: '' };

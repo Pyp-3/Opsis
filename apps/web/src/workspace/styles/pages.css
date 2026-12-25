@@ -2377,3 +2377,66 @@
 .home-recent-from {
   margin-bottom: 12px;
 }
+
+.recovery-review {
+  height: 100dvh;
+  overflow: auto;
+  padding: clamp(12px, 6vw, 72px) 12px;
+}
+.recovery-review > section {
+  margin: auto;
+  max-width: 820px;
+  padding: clamp(16px, 4vw, 36px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  overflow-wrap: anywhere;
+}
+.recovery-review h1 {
+  margin: 12px 0 6px;
+  font: 650 clamp(22px, 4vw, 30px) var(--font-display);
+}
+.recovery-review h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.recovery-review p {
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.recovery-review details {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.recovery-review summary {
+  font-weight: 600;
+}
+.recovery-review pre {
+  padding: 12px;
+  background: var(--sunken);
+  border-radius: var(--radius);
+}
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.recovery-actions button {
+  min-height: 38px;
+  padding: 8px 14px;
+  font-weight: 600;
+  border: 1px solid var(--line-strong);
+}
+.recovery-actions button:first-child {
+  color: var(--accent-fg);
+  background: var(--accent);
+}
+.recovery-actions button:hover {
+  border-color: var(--accent);
+}
+.recovery-actions .discard {
+  color: var(--danger);
+  background: var(--danger-soft);
+}

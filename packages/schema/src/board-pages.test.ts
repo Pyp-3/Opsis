@@ -255,6 +255,7 @@ describe('board pages', () => {
       'Page 3 (Roadmap)',
       'Page 3 (Roadmap) · Concept launch',
       'Page 3 (Roadmap) · Position launch',
+      'Page 3 (Roadmap) · Drawing note',
     ]);
   });
 });

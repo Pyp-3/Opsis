@@ -20,7 +20,7 @@ export function compareBoards(
     if (JSON.stringify(left) !== JSON.stringify(right))
       differences.push({ label, before: show(left), after: show(right) });
   }
-  for (const field of ['title', 'description', 'look'] as const)
+  for (const field of ['title', 'description', 'look', 'agent', 'drawingScale'] as const)
     add(field, before?.[field], after?.[field]);
   if (!before?.pages && !after?.pages) {
     comparePage('', before, after, add);
@@ -62,22 +62,35 @@ function comparePage(
   after: BoardDocument | null | undefined,
   add: (label: string, left: unknown, right: unknown) => void,
 ) {
-  for (const field of ['groups', 'pinnedNodeIds'] as const)
+  for (const field of [
+    'groups',
+    'pinnedNodeIds',
+    'drawingLayers',
+    'narration',
+    'suggestions',
+  ] as const)
     add(`${prefix}${field}`, before?.[field], after?.[field]);
   add(`${prefix}Info text`, before?.info?.text, after?.info?.text);
   add(`${prefix}Footnotes`, before?.info?.footnotes, after?.info?.footnotes);
-  for (const collection of ['nodes', 'edges'] as const) {
+  for (const collection of ['nodes', 'edges', 'drawings'] as const) {
     const left = before?.[collection] ?? [];
     const right = after?.[collection] ?? [];
-    for (const id of new Set([...left.map((item) => item.id), ...right.map((item) => item.id)])) {
-      add(
-        `${prefix}${collection === 'nodes' ? 'Concept' : 'Connection'} ${id}`,
-        left.find((item) => item.id === id),
-        right.find((item) => item.id === id),
-      );
+    const label = { nodes: 'Concept', edges: 'Connection', drawings: 'Drawing' }[collection];
+    const leftIds = left.map((item) => item.id);
+    const rightIds = right.map((item) => item.id);
+    const leftItems = new Map(left.map((item) => [item.id, item] as const));
+    const rightItems = new Map(right.map((item) => [item.id, item] as const));
+    add(
+      `${prefix}${label} order`,
+      leftIds.filter((id) => rightItems.has(id)),
+      rightIds.filter((id) => leftItems.has(id)),
+    );
+    for (const id of new Set([...leftIds, ...rightIds])) {
+      add(`${prefix}${label} ${id}`, leftItems.get(id), rightItems.get(id));
       if (collection === 'nodes')
         add(`${prefix}Position ${id}`, before?.positions[id], after?.positions[id]);
-      else add(`${prefix}Ports ${id}`, before?.edgePorts?.[id], after?.edgePorts?.[id]);
+      else if (collection === 'edges')
+        add(`${prefix}Ports ${id}`, before?.edgePorts?.[id], after?.edgePorts?.[id]);
     }
   }
 }
