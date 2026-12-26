@@ -255,9 +255,10 @@ export async function layoutBoard(
   if (!proposedSketch) return document;
   // Without a diagram to look at, the agent could not know where concepts would land, so its
   // free-standing sketch is placed as a group to the right of the laid-out diagram.
-  const placed = previous?.nodes.length
-    ? proposedSketch
-    : placeSketch(proposedSketch, besideDiagram(document));
+  const placed =
+    previous?.nodes.length || (previous && sketchForAgent(previous)?.length)
+      ? proposedSketch
+      : placeSketch(proposedSketch, besideDiagram(document));
   return BoardDocumentSchema.parse(
     settleAgentSketch(withAgentSketch(document, placed, new Set(nodes.map((node) => node.id)))),
   );

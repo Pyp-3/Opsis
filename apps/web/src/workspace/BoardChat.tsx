@@ -513,8 +513,8 @@ export function BoardChat({
               </span>
               <h2>Ask about this canvas</h2>
               <p>
-                Explain something new, or ask for a change. Replies arrive here; diagrams and
-                proposals appear on the canvas.
+                Ask for a sketch, an editable 3D model or a process diagram. You can also describe a
+                change to this page.
               </p>
               {pages.length > 1 && (
                 <p className="chat-empty-tip">

@@ -80,6 +80,7 @@ describe('chat drawing focus', () => {
     expect(chatPriority({ prompt: 'Sketch the floor plan of the plant room' }).reason).toBe(
       'request',
     );
+    expect(chatPriority({ prompt: 'Draw a flowchart of email delivery' }).priority).toBe('diagram');
     expect(chatPriority({ prompt: 'How does Windows boot?' }).priority).toBe('diagram');
     expect(chatPriority({ prompt: 'Explain how DNS resolves a name' }).priority).toBe('diagram');
   });

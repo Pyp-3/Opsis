@@ -298,3 +298,16 @@
   font-weight: 600;
   margin-bottom: 8px;
 }
+.chat-model-review {
+  height: min(76dvh, 680px);
+}
+@media (max-width: 720px) {
+  .chat-model-review {
+    flex-direction: column;
+    height: calc(100dvh - 24px);
+  }
+  .chat-model-review .model-inspector {
+    max-height: 46%;
+    width: 100%;
+  }
+}

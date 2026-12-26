@@ -76,12 +76,13 @@ export function useCanvasViewport(
     );
   }, [flow, boardRef]);
   const hasBoard = !!board;
+  const standaloneDrawing = !board?.nodes.length && !!board?.drawings?.length;
 
   useEffect(() => {
     if (!onCanvas) return;
-    const timer = setTimeout(readingView, 100);
+    const timer = setTimeout(standaloneDrawing ? fit : readingView, 100);
     readingTimer.current = timer;
     return () => clearTimeout(timer);
-  }, [hasBoard, boardId, pageId, readingView, onCanvas]);
+  }, [hasBoard, standaloneDrawing, fit, boardId, pageId, readingView, onCanvas]);
   return { flow, fit, readingView };
 }

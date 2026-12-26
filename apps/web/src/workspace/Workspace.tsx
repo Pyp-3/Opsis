@@ -101,6 +101,7 @@ import { NextSteps, RETURN_PATHS } from './NextSteps';
 import { BoardsPage } from './BoardsPage';
 import { SearchPage } from './SearchPage';
 import { HomePage } from './HomePage';
+const ChatModelReview = lazy(() => import('./model3d/ChatModelReview'));
 const ModelWorkspace = lazy(() =>
   import('./model3d/ModelWorkspace').then((module) => ({ default: module.ModelWorkspace })),
 );
@@ -395,7 +396,12 @@ function BoardWorkspace({
     return () => controller.abort();
   }, []);
 
-  const viewport = useCanvasViewport(flow, pages, library.activeId, page === 'canvas');
+  const viewport = useCanvasViewport(
+    flow,
+    pages,
+    library.activeId,
+    page === 'canvas' && canvasVisible,
+  );
   async function arrangeDownward() {
     if (!board || busy || arranging) return;
     setArranging(true);
@@ -475,6 +481,14 @@ function BoardWorkspace({
         mentioned,
       );
       const focus = freshCanvas || newPage ? undefined : sentFocus;
+      const inferred = chatPriority({
+        prompt: text,
+        focus,
+        drawingTool: !freshCanvas && !newPage && drawingTool,
+      });
+      // A neutral request gives the model a choice. Preserve deliberate overrides.
+      const requestedPriority =
+        (!freshCanvas && priorityOverride) || (inferred.reason !== 'none' && inferred.priority);
       const result = await generation.generate(
         text,
         agent,
@@ -484,6 +498,7 @@ function BoardWorkspace({
         agent === 'demo' || freshCanvas ? [] : attachments,
         {
           place,
+          rollback,
           boardId: chatBoardId,
           isCurrent,
           ...(newPage ? { newPages: true } : {}),
@@ -493,9 +508,7 @@ function BoardWorkspace({
           pages: pageContext,
           freshSession: !!thread.restart,
           focus,
-          priority: freshCanvas
-            ? chatPriority({ prompt: text }).priority
-            : (priorityOverride ?? chatPriority({ prompt: text, focus, drawingTool }).priority),
+          ...(requestedPriority ? { priority: requestedPriority } : {}),
         },
       );
       if (result && callsAgent) provider.record(agent as ProviderAgent);
@@ -503,12 +516,13 @@ function BoardWorkspace({
       if (callsAgent) limits.afterRequest(agent);
       if (!result) rollback();
       if (newPage) setAnswerOnNewPage(false);
-      const outcome: ChatOutcome = result === 'review' ? 'review' : result ? 'applied' : 'failed';
+      const outcome: ChatOutcome =
+        result === 'review' || result === 'model-review' ? 'review' : result ? 'applied' : 'failed';
       const saved = await chat.finish(
         thread,
         {
           text: result
-            ? generation.responseText.current || 'A diagram is ready on Canvas.'
+            ? generation.responseText.current || 'Your answer is ready on Canvas.'
             : 'Generation stopped or failed. No generated proposal was applied.',
           outcome,
           memory: result ? generation.turn.current?.memory : undefined,
@@ -519,6 +533,7 @@ function BoardWorkspace({
       if (!isCurrent()) return;
       reviewThread.current = outcome === 'review' ? { thread: saved, boardId: chatBoardId } : null;
       if (!chatVisible.current) setChatUnread(true);
+      if (result === 'model-review' && chatVisible.current && !chatDocked) setCanvasTab('canvas');
       if (result) {
         setPrompt('');
         setAttachments([]);
@@ -707,7 +722,7 @@ function BoardWorkspace({
   );
   // An empty canvas or a running generation keeps the composer open: it is the way to begin,
   // and the only place to cancel.
-  const composerOpen = composerPreference || generation.busy || !board || board.nodes.length === 0;
+  const composerOpen = composerPreference || generation.busy || !board || !hasContent(board);
   const focusPrompt = () => {
     setCanvasTab('chat');
     focusAfterOpen.current = true;
@@ -1194,7 +1209,27 @@ function BoardWorkspace({
                     )}
                   </div>
                 )}
-                {generation.review && canvasVisible && (
+                {generation.review?.model && canvasVisible && (
+                  <Suspense fallback={<p role="status">Loading model preview…</p>}>
+                    <ChatModelReview
+                      proposal={generation.review.model}
+                      stale={board?.model3d !== generation.review.before.model3d}
+                      finish={(decision) => {
+                        const pending = generation.review;
+                        if (!pending) return;
+                        settleReview(decision === 'discard' ? 'discarded' : 'applied');
+                        if (decision === 'apply') {
+                          generation.apply(pending.candidate);
+                          clearDiagramSelection();
+                        } else {
+                          pending.rollback?.();
+                          generation.discard();
+                        }
+                      }}
+                    />
+                  </Suspense>
+                )}
+                {generation.review && !generation.review.model && canvasVisible && (
                   <GenerationReview
                     {...generation.review}
                     apply={(accepted) => {

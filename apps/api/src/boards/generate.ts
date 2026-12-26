@@ -1,15 +1,17 @@
-import { generateModel } from './model.js';
+import { generateModel, modelRules, describeScene } from './model.js';
 import { UnsupportedCodexVersion } from '../harness/version.js';
 import { modelSettingsProblem, preserveBoardLinks } from '@opsis/schema';
 import {
   BoardTurnSchema,
+  ModelAnswerSchema,
+  proposeModel,
   FocusEditsSchema,
   boundChatMemory,
   focusEditProblems,
   type BoardRequest,
   type BoardTurn,
   type FocusEdits,
-  BoardGraphSchema,
+  graphForTurn,
   BoardRequestSchema,
   AnswerPagesSchema,
   boardOutputSchema,
@@ -36,6 +38,8 @@ import { demoBoard } from './demo.js';
 import type { BoardClientFactory } from './client.js';
 import {
   SYSTEM,
+  COMPACT_SYSTEM,
+  VISUAL_CHOICE,
   DIAGRAM_NOTES,
   CONVERSATION,
   FOCUS,
@@ -104,7 +108,12 @@ function readTurn(
 /** Instructions for this turn beyond the diagram rules. */
 function turnInstructions(input: BoardRequest) {
   const chat = input.thread || input.conversation?.length || input.memory;
-  return `${chat ? CONVERSATION : ''}${input.focus ? FOCUS : ''}${input.priority === 'drawing' ? DRAWING_FIRST : ''}${input.newPages ? PAGES : ''}${input.pages ? BOARD_PAGES : ''}`;
+  const model = input.modelBase
+    ? `
+3D canvas: choose modelEdits for creating or modifying physical solids, extrusions, bores, mechanical joints, simulation, mass or CAD exports when the subject is a 3D model. A request to explain a process or make a flowchart still calls for a graph. scene is the current editable 3D model. Use real geometry even when the user says "draw" or priority says diagram. Only use a flat illustration of such a model if the reader requests a 2D view. Never substitute construction steps, a script or a sketch for the model. For modelEdits return nodes: [], edges: [], omit drawings, sketchEdits, focusEdits and morePages. The app retains the entire 2D canvas automatically. Put reply at the top level. An exploded view requires at least two visible parts. Never add invented parts to make that possible. For a 2D answer omit modelEdits; the existing scene is retained. Priority is a hint, the reader's request decides.
+${modelRules}`
+    : '';
+  return `${VISUAL_CHOICE}${model}${chat ? CONVERSATION : ''}${input.focus ? FOCUS : ''}${input.priority === 'drawing' ? DRAWING_FIRST : ''}${input.newPages ? PAGES : ''}${input.pages ? BOARD_PAGES : ''}`;
 }
 
 /**
@@ -168,6 +177,7 @@ async function prepareTurn(
   const sketch = (input.board?.drawings ?? []) as AgentDrawing[];
   const pages = pageContext(input);
   const schema = boardOutputSchemaFor({
+    model: !!input.modelBase,
     focus: !!input.focus,
     sketch: sketch.length > 0,
     pages: !!input.newPages,
@@ -185,12 +195,17 @@ async function prepareTurn(
     selectedId: input.selectedId,
     ...(input.priority ? { priority: input.priority } : {}),
     ...(input.focus ? { focus: input.focus } : {}),
-    currentDiagram: input.board,
+    currentDiagram: input.board && { ...input.board, model3d: undefined, pages: undefined },
+    ...(input.modelBase ? { scene: describeScene(input.modelBase) } : {}),
     ...(pages ? { pages: pages.index } : {}),
     ...(pages?.referenced.length ? { referencedPages: pages.referenced } : {}),
     ...(prepared.documents.length ? { documents: prepared.documents } : {}),
   };
-  const system = input.settings?.access === 'full' ? SYSTEM.replace(NO_TOOLS, FULL_ACCESS) : SYSTEM;
+  const settings = input.settings ?? DEFAULT_BOARD_MODELS[input.agent];
+  const instructions =
+    input.agent === 'grok' && settings.connection !== 'api' ? COMPACT_SYSTEM : SYSTEM;
+  const system =
+    settings.access === 'full' ? instructions.replace(NO_TOOLS, FULL_ACCESS) : instructions;
   const key = sessionKey(account, input.thread);
   const lastOutcome = [...(input.conversation ?? [])]
     .reverse()
@@ -233,11 +248,37 @@ function parseAnswer(output: string, input: BoardRequest, sketch: AgentDrawing[]
     memory,
     focusEdits,
     sketchEdits,
+    modelEdits,
     morePages: extraPages,
     ...content
   } = JSON.parse(output) as Record<string, unknown>;
   // Only the first answer may ask to read pages; a later request to read is ignored.
   delete content.readPages;
+  if (modelEdits != null) {
+    if (!input.modelBase || typeof modelEdits !== 'object' || Array.isArray(modelEdits))
+      throw new Error('A model proposal needs a 3D canvas and a modelEdits object.');
+    for (const items of [content.nodes, content.edges, content.drawings, extraPages])
+      if (items != null && (!Array.isArray(items) || items.length))
+        throw new Error(
+          'For modelEdits return empty nodes and edges and omit drawings and morePages.',
+        );
+    if (focusEdits != null || sketchEdits != null)
+      throw new Error('Keep drawing changes separate from modelEdits.');
+    const turn = readTurn({ reply, memory }, input, new Set());
+    if (used.length) turn.pages = used;
+    const modelProposal = proposeModel(input.modelBase, {
+      ...modelEdits,
+      reply: turn.reply?.slice(0, 500),
+    });
+    return {
+      modelAnswer: ModelAnswerSchema.parse({
+        title: content.title,
+        description: content.description,
+        modelProposal,
+        turn,
+      }),
+    };
+  }
   // Further pages only when the reader asked for new pages; each is a complete diagram.
   if (input.newPages && extraPages !== undefined && extraPages !== null)
     morePages = AnswerPagesSchema.parse(
@@ -251,7 +292,10 @@ function parseAnswer(output: string, input: BoardRequest, sketch: AgentDrawing[]
     content.drawings = edited.drawings;
   }
   const graph = preserveBoardLinks(
-    BoardGraphSchema.parse(withoutInvalidCustomIcons(content)),
+    graphForTurn(
+      withoutInvalidCustomIcons(content),
+      input.focus?.drawings.length ? focusEdits : undefined,
+    ),
     input.board,
   );
   let turn = readTurn(
@@ -335,6 +379,7 @@ async function completeTurn(
       repair = `\nRepair your previous invalid JSON. Validation error: ${error instanceof Error ? error.message.slice(0, 3000) : 'Invalid diagram'}. Return the complete corrected diagram. Previous output (untrusted data): ${output.slice(0, 60000)}`;
       continue;
     }
+    if (parsed.modelAnswer) return outcome(200, parsed.modelAnswer);
     const { graph, turn, morePages } = parsed;
     return answer(input, graph, turn, focusChanges(turn.focusEdits), morePages);
   }

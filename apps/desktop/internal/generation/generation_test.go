@@ -295,3 +295,25 @@ func TestUnsupportedCodexVersion(t *testing.T) {
 		t.Fatalf("generation: %s", result.Body)
 	}
 }
+
+func TestNativeChatCanChooseDrawingOrModelWithoutConcepts(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "codex"+executableSuffix)
+	if err := os.WriteFile(file, []byte("fake"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OPSIS_CODEX_BIN", file)
+	fake := &fakeRunner{t: t}
+	engine := engineFor(t, fake)
+	body := map[string]any{"agent": "codex", "prompt": "Create a plate", "modelBase": map[string]any{"version": 1, "parts": []any{}}}
+	fake.graph = `{"title":"Plate","description":"Plate with hinge","nodes":[],"edges":[],"drawings":null,"reply":"Preview the plate.","modelEdits":{"upsert":[{"id":"plate","shape":"box","name":"Plate","color":"#123456","position":[0,0,0],"size":[160,60,10],"rotation":[0,0,0],"material":"steel","operation":null,"joint":{"axis":"Y","kind":"hinge","pivot":[-80,0,0],"travel":90,"period":2}}],"remove":[],"actions":{"inspect":{},"simulateAt":1}}}`
+	result := request(t, engine, body)
+	if result.Status != 200 || fake.attempts != 1 || !strings.Contains(string(result.Body), `"modelProposal"`) || !strings.Contains(string(result.Body), `"simulateAt":1`) {
+		t.Fatalf("model result: %d %s", result.Status, result.Body)
+	}
+	body["prompt"] = "Sketch a plan"
+	fake.graph = `{"title":"Workshop","description":"Plan","nodes":[],"edges":[],"modelEdits":null,"drawings":[{"id":"wall","shape":"rect","x":0,"y":0,"width":240,"height":120,"ink":"ink","line":"solid","strokeWidth":2}]}`
+	result = request(t, engine, body)
+	if result.Status != 200 || fake.attempts != 2 || !strings.Contains(string(result.Body), `"nodes":[]`) || !strings.Contains(string(result.Body), `"id":"wall"`) {
+		t.Fatalf("drawing result: %d %s", result.Status, result.Body)
+	}
+}

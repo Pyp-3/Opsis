@@ -116,6 +116,8 @@ export function chatPriority(input: {
   if (input.focus && (input.focus.drawings.length || input.focus.sketchIds?.length))
     return { priority: 'drawing', reason: 'focus' };
   if (input.drawingTool) return { priority: 'drawing', reason: 'tool' };
+  if (/\b(flow[ -]?charts?|sequence diagrams?|decision trees?)\b/iu.test(input.prompt))
+    return { priority: 'diagram', reason: 'request' };
   if (SPATIAL_REQUEST.test(input.prompt)) return { priority: 'drawing', reason: 'request' };
   return { priority: 'diagram', reason: 'none' };
 }

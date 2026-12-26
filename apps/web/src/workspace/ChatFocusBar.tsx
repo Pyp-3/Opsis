@@ -87,7 +87,9 @@ export function ChatFocusBar({
         title={
           drawingFirst
             ? `The agent works on the sketch first${overridden ? '' : ` ${REASONS[reason]}`}. Click to put the diagram first.`
-            : 'The agent works on the diagram first. Click to make the drawing the main result.'
+            : overridden
+              ? 'The diagram takes priority. Click to request a drawing.'
+              : 'The agent chooses the visual. Click to request a drawing.'
         }
         onClick={() => onPriority(drawingFirst ? 'diagram' : 'drawing')}
       >

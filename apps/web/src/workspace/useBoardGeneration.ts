@@ -1,6 +1,11 @@
 import { apiFetch as fetch } from '../app-url';
 import {
   BoardTurnSchema,
+  graphForTurn,
+  ModelAnswerSchema,
+  BoardDocumentSchema,
+  createEmptyBoard,
+  type ModelScene,
   ReportedUsageSchema,
   applyFocusEdits,
   type BoardTurn,
@@ -21,6 +26,7 @@ import {
   type BoardDocument,
 } from '@opsis/schema';
 import { layoutBoard, withoutIllustrations } from './model';
+import type { Review } from './model3d/ModelReview';
 import type { ModelPreferences } from './model-settings';
 import {
   agentResponse,
@@ -36,6 +42,8 @@ export function useBoardGeneration(commit: (board: BoardDocument) => void) {
   const [elapsed, setElapsed] = useState(0);
   const [activity, setActivity] = useState<AgentActivity>(startActivity);
   const [review, setReview] = useState<{
+    model?: Review;
+    rollback?: (() => void) | undefined;
     candidate: BoardDocument;
     before: BoardDocument;
     changes: string[];
@@ -62,6 +70,7 @@ export function useBoardGeneration(commit: (board: BoardDocument) => void) {
     attachments: BoardAttachment[] = [],
     chat: {
       boardId: string;
+      rollback?: () => void;
       isCurrent: () => boolean;
       conversation?: ConversationMessage[];
       memory?: string | undefined;
@@ -112,6 +121,7 @@ export function useBoardGeneration(commit: (board: BoardDocument) => void) {
         responseText.current = `${candidate.title}\n${candidate.description}`;
         return 'applied' as const;
       }
+      const modelBase: ModelScene = previous?.model3d ?? { version: 1, parts: [] };
       called = true;
       const response = await fetch('/v1/boards/generate', {
         method: 'POST',
@@ -119,6 +129,7 @@ export function useBoardGeneration(commit: (board: BoardDocument) => void) {
         signal: controller.signal,
         body: JSON.stringify({
           prompt: text,
+          modelBase,
           ...(conversation.length ? { conversation: conversation.slice(-12) } : {}),
           ...(chat.memory ? { memory: chat.memory } : {}),
           ...(chat.thread ? { thread: chat.thread } : {}),
@@ -158,6 +169,29 @@ export function useBoardGeneration(commit: (board: BoardDocument) => void) {
       if (!ok && !needsReview)
         throw new Error((payload.message as string) ?? 'Could not generate a diagram.');
       setActivity((current) => ({ ...current, phase: 'arranging' }));
+      if (ok && payload.modelProposal) {
+        if (controller.signal.aborted || !chat.isCurrent()) return false;
+        const answer = ModelAnswerSchema.parse(payload);
+        const before = previous ?? createEmptyBoard(answer.title, agent);
+        const empty =
+          !before.nodes.length && !before.drawings?.length && !before.model3d?.parts.length;
+        const candidate = BoardDocumentSchema.parse({
+          ...before,
+          ...(empty ? { title: answer.title, description: answer.description, agent } : {}),
+          model3d: answer.modelProposal.scene,
+        });
+        turn.current = answer.turn;
+        responseText.current = answer.modelProposal.reply + '\nReview the 3D model on Canvas.';
+        setReview({
+          before,
+          candidate,
+          changes: [],
+          place: chat.place,
+          rollback: chat.rollback,
+          model: { ...answer.modelProposal, base: modelBase, prompt: text },
+        });
+        return 'model-review' as const;
+      }
       // The chat parts travel beside the diagram.
       const answer = {
         ...((needsReview ? payload.candidate : payload) as Record<string, unknown>),
@@ -166,7 +200,10 @@ export function useBoardGeneration(commit: (board: BoardDocument) => void) {
       const extra = chat.newPages ? AnswerPagesSchema.safeParse(answer.morePages ?? []) : null;
       delete answer.turn;
       delete answer.morePages;
-      const graph = BoardGraphSchema.parse(answer);
+      const graph = graphForTurn(
+        answer,
+        chat.focus?.drawings.length && parsedTurn.success ? parsedTurn.data.focusEdits : undefined,
+      );
       const width = document.querySelector('.blueprint')?.clientWidth || 900;
       const laidOut = await layoutBoard(graph, agent, previous ?? undefined, width);
       // Each further page is laid out like a new diagram of its own.
@@ -186,9 +223,14 @@ export function useBoardGeneration(commit: (board: BoardDocument) => void) {
       );
       const editsFocus =
         !!focusEdits && (focusEdits.update.length > 0 || focusEdits.remove.length > 0);
-      const reviewing = !!previous && (previous.nodes.length > 0 || editsFocus);
+      const reviewing =
+        !!previous &&
+        (previous.nodes.length > 0 ||
+          !!previous.drawings?.length ||
+          !!previous.model3d?.parts.length ||
+          editsFocus);
       // The agent's own reply when it gave one, then where to find the result.
-      responseText.current = `${turn.current?.reply ?? `${candidate.title}\n${candidate.description}`}\n${reviewing ? 'A proposal is ready for review on Canvas.' : morePages.length ? `${morePages.length + 1} new pages are ready on Canvas.` : 'The diagram is ready on Canvas.'}`;
+      responseText.current = `${turn.current?.reply ?? `${candidate.title}\n${candidate.description}`}\n${reviewing ? 'A proposal is ready for review on Canvas.' : morePages.length ? `${morePages.length + 1} new pages are ready on Canvas.` : candidate.nodes.length ? 'The diagram is ready on Canvas.' : 'The drawing is ready on Canvas.'}`;
       if (reviewing && previous) {
         const changes = boardChanges(previous, candidate);
         for (const node of graph.nodes) {

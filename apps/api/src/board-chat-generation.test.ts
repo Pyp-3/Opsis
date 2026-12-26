@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DNS_DEMO, EMAIL_DEMO } from '@opsis/schema';
+import { DNS_DEMO, EMAIL_DEMO, modelPart } from '@opsis/schema';
 import type { LLMRequest } from './harness/types.js';
 import { signIn } from './test-session.js';
 import { buildApp } from './app.js';
@@ -200,4 +200,194 @@ describe('chat generation', () => {
       morePages: [{ title: DNS_DEMO.title }],
     });
   });
+});
+
+describe('choosing the visual for a chat turn', () => {
+  const scene = { version: 1, parts: [] };
+  const plan = {
+    title: 'Workshop',
+    description: 'Top view',
+    nodes: [],
+    edges: [],
+    drawings: [wall],
+    reply: 'The plan shows the workshop.',
+  };
+  it('accepts a standalone drawing in one turn and keeps that choice on resume', async () => {
+    const { app, complete } = setup(plan);
+    const result = await app.inject({
+      method: 'POST',
+      url: '/v1/boards/generate',
+      payload: {
+        agent: 'claude',
+        prompt: 'Sketch a workshop floor plan',
+        priority: 'drawing',
+        thread: THREAD,
+      },
+    });
+    expect(result.statusCode).toBe(200);
+    expect(result.json()).toMatchObject({ nodes: [], edges: [], drawings: [wall] });
+    expect(complete).toHaveBeenCalledTimes(1);
+    const request = sent(complete);
+    for (const instructions of [request.system, request.session?.resumeSystem]) {
+      expect(instructions).toContain('nodes: []');
+      expect(instructions).toContain('flowchart');
+    }
+  });
+  it('repairs a blank answer and rejects dangling anchors even with no concepts', async () => {
+    for (const invalid of [[], [{ ...wall, anchorId: 'missing' }]]) {
+      const { app, complete } = setup({ ...plan, drawings: invalid }, plan);
+      const result = await app.inject({
+        method: 'POST',
+        url: '/v1/boards/generate',
+        payload: { agent: 'codex', prompt: 'A workshop plan' },
+      });
+      expect(complete).toHaveBeenCalledTimes(2);
+      expect(result.statusCode).toBe(200);
+      expect(result.json().drawings).toEqual([wall]);
+    }
+  });
+  it('lets the agent choose a real editable solid without a construction flowchart', async () => {
+    const plate = {
+      id: 'plate',
+      name: 'Plate',
+      shape: 'box',
+      size: [160, 60, 10],
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      color: '#345678',
+      material: 'steel',
+      joint: { kind: 'hinge', axis: 'Y', travel: 90, pivot: [-80, 0, 0], period: 2 },
+    };
+    const { app, complete } = setup({
+      title: 'Hinged plate',
+      description: 'Steel',
+      nodes: [],
+      edges: [],
+      reply: 'Inspect this hinge.',
+      modelEdits: { upsert: [plate], remove: [], actions: { inspect: {}, simulateAt: 1 } },
+    });
+    const result = await app.inject({
+      method: 'POST',
+      url: '/v1/boards/generate',
+      payload: {
+        agent: 'codex',
+        thread: THREAD,
+        prompt: 'Create a plate on a hinge',
+        modelBase: scene,
+      },
+    });
+    expect(result.statusCode).toBe(200);
+    expect(result.json().modelProposal).toMatchObject({
+      scene: { parts: [plate] },
+      actions: { simulateAt: 1, inspect: {} },
+    });
+    expect(complete).toHaveBeenCalledTimes(1);
+    const request = sent(complete);
+    expect(request.session?.resumeSystem).toContain('modelEdits');
+    expect(JSON.parse(request.user).scene).toEqual(scene);
+  });
+  it('still accepts a process with real connections when a model canvas is available', async () => {
+    const { app } = setup(EMAIL_DEMO);
+    const result = await app.inject({
+      method: 'POST',
+      url: '/v1/boards/generate',
+      payload: {
+        agent: 'claude',
+        prompt: 'Draw the flow of an email from sender to reader',
+        modelBase: scene,
+      },
+    });
+    expect(result.statusCode).toBe(200);
+    expect(result.json().nodes).toEqual(EMAIL_DEMO.nodes);
+    expect(result.json().edges).toEqual(EMAIL_DEMO.edges);
+  });
+});
+
+it('can review a focused drawing on a page without concepts or an agent sketch', async () => {
+  const { app, complete } = setup({
+    title: 'Plan',
+    description: 'Door',
+    nodes: [],
+    edges: [],
+    reply: 'Dashed.',
+    focusEdits: { update: [{ ...wall, line: 'dashed' }], remove: [] },
+  });
+  const result = await app.inject({
+    method: 'POST',
+    url: '/v1/boards/generate',
+    payload: {
+      agent: 'codex',
+      prompt: 'Dash that wall',
+      board: { ...board, nodes: [], edges: [], positions: {}, drawings: [] },
+      focus: { drawings: [wall] },
+    },
+  });
+  expect(complete).toHaveBeenCalledTimes(1);
+  expect(result.statusCode).toBe(409);
+  expect(result.json().candidate.nodes).toEqual([]);
+  expect(result.json().turn.focusEdits.update[0].line).toBe('dashed');
+});
+
+it('keeps Grok CLI visual choice within its bounded argument for an ordinary Chat turn', async () => {
+  const { app, complete } = setup(EMAIL_DEMO);
+  await app.inject({
+    method: 'POST',
+    url: '/v1/boards/generate',
+    payload: {
+      agent: 'grok',
+      settings: { model: 'grok-4.7', effort: 'low', connection: 'cli' },
+      thread: THREAD,
+      prompt: 'Explain email',
+      modelBase: { version: 1, parts: [] },
+    },
+  });
+  const request = sent(complete);
+  expect(request.system).toContain('modelEdits');
+  expect(JSON.stringify(request.system + request.user).length).toBeLessThan(30000);
+});
+
+it('preserves local mesh data on a model follow-up and repairs a conflicting graph once', async () => {
+  const mesh = {
+    vertices: [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    faces: [
+      [0, 2, 1],
+      [0, 1, 3],
+      [0, 3, 2],
+      [1, 2, 3],
+    ],
+  };
+  const modelBase = {
+    version: 1,
+    parts: [{ ...modelPart('local', 'box', 0), shape: 'mesh', mesh }],
+  };
+  const modelEdits = { upsert: [{ id: 'local', material: 'steel' }], remove: [] };
+  const answer = { title: 'Plate', description: 'Steel plate', reply: 'Set steel', modelEdits };
+  const { app, complete } = setup(
+    { ...EMAIL_DEMO, ...answer },
+    { ...answer, nodes: [], edges: [] },
+  );
+  const result = await app.inject({
+    method: 'POST',
+    url: '/v1/boards/generate',
+    payload: {
+      agent: 'claude',
+      thread: THREAD,
+      prompt: 'Make the plate steel',
+      modelBase,
+      board: { ...board, model3d: modelBase },
+    },
+  });
+  expect(complete).toHaveBeenCalledTimes(2);
+  for (const user of [sent(complete).user, sent(complete).session?.resumeUser]) {
+    expect(user).toContain('local');
+    expect(user).not.toContain('vertices');
+    expect(user).not.toContain('faces');
+  }
+  expect(result.statusCode).toBe(200);
+  expect(result.json().modelProposal.scene.parts[0]).toMatchObject({ material: 'steel', mesh });
 });

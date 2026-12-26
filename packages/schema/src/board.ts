@@ -1,3 +1,4 @@
+import { ModelEditsSchema, ModelProposalSchema } from './model-edits';
 import { ModelSceneSchema, PartIdSchema } from './model-scene';
 import { SketchEditsSchema } from './sketch-edits';
 import { z } from 'zod';
@@ -127,7 +128,7 @@ export const BoardContentSchema = z
   .object({
     title: z.string().min(1).max(100),
     description: z.string().max(500),
-    nodes: z.array(BoardNodeSchema).min(1).max(50),
+    nodes: z.array(BoardNodeSchema).max(50),
     edges: z.array(BoardEdgeSchema).max(100),
     suggestions: z.array(z.string().min(1).max(200)).max(3).optional(),
     /** The narrator's opening line before playback walks through the board. */
@@ -154,7 +155,7 @@ export function validateBoardReferences(
     });
   for (const message of processProblems(board.nodes)) context.addIssue({ code: 'custom', message });
 }
-export const BoardGraphSchema = BoardContentSchema.superRefine((graph, context) => {
+const ValidGraph = BoardContentSchema.superRefine((graph, context) => {
   validateBoardReferences(graph, context);
   for (const message of drawingProblems(
     graph.drawings ?? [],
@@ -162,6 +163,21 @@ export const BoardGraphSchema = BoardContentSchema.superRefine((graph, context) 
   ))
     context.addIssue({ code: 'custom', message });
 });
+export const BoardGraphSchema = ValidGraph.superRefine((graph, context) => {
+  if (!graph.nodes.length && !graph.drawings?.length)
+    context.addIssue({
+      code: 'custom',
+      message: 'Return at least one concept or drawing. A standalone sketch needs no concepts.',
+    });
+});
+
+/** A focused edit can itself be the visual answer. Focus membership and
+ * permission to edit those drawings are checked against the specific request. */
+export function graphForTurn(content: unknown, focusEdits: unknown) {
+  const edits = FocusEditsSchema.safeParse(focusEdits);
+  const changing = edits.success && (edits.data.update.length || edits.data.remove.length);
+  return (changing ? ValidGraph : BoardGraphSchema).parse(content);
+}
 export const BoardPortSchema = z.enum(['left', 'right', 'top', 'bottom']);
 export type BoardPort = z.infer<typeof BoardPortSchema>;
 /** Canvas palettes and icon tints the web app paints; agents choose from these by id. */
@@ -196,7 +212,6 @@ export const BoardLookSchema = z
   .strict();
 export type BoardLook = z.infer<typeof BoardLookSchema>;
 const BoardDocumentObject = BoardContentSchema.extend({
-  nodes: z.array(BoardNodeSchema).max(50),
   version: z.literal(2),
   positions: z.record(z.object({ x: z.number().finite(), y: z.number().finite() }).strict()),
   agent: BoardAgentSchema,
@@ -322,6 +337,8 @@ export type BoardAttachment = z.infer<typeof BoardAttachmentSchema>;
 export const BoardRequestSchema = z
   .object({
     prompt: z.string().trim().min(1).max(4000),
+    /** Chat can display a 3D proposal for this page and review it before saving. */
+    modelBase: ModelSceneSchema.optional(),
     modelEdit: z
       .object({
         scene: ModelSceneSchema,
@@ -396,6 +413,12 @@ export const BoardTurnSchema = z
   })
   .strict();
 export type BoardTurn = z.infer<typeof BoardTurnSchema>;
+export const ModelAnswerSchema = BoardContentSchema.pick({ title: true, description: true }).extend(
+  {
+    modelProposal: ModelProposalSchema,
+    turn: BoardTurnSchema,
+  },
+);
 export const BoardAgentsSchema = z.array(
   z.object({
     id: BoardAgentSchema,
@@ -424,15 +447,13 @@ const BoardOutputSchema = BoardContentSchema.extend({
         narration: z.string().min(1).max(400),
       }),
     )
-    .min(1)
-    .max(50),
+    .max(50)
+    .describe('Empty for a standalone sketch or model. Use concepts only when they carry meaning.'),
   drawings: z
     .array(AgentDrawingSchema)
     .max(MAX_AGENT_DRAWINGS)
     .optional()
-    .describe(
-      'Optional sketch beside the diagram for spatial subjects; see the Drawings instructions.',
-    ),
+    .describe('Standalone drawing or visual details accompanying a diagram.'),
   reply: z
     .string()
     .min(1)
@@ -453,15 +474,24 @@ const BoardOutputSchema = BoardContentSchema.extend({
  */
 export function boardOutputSchemaFor(parts: {
   focus?: boolean;
+  model?: boolean;
   sketch?: boolean;
   pages?: boolean;
   /** Other pages of the board the agent may ask to read. */
   readPages?: boolean;
 }): string {
-  const key = `${parts.focus ? 'focus' : ''}:${parts.sketch ? 'sketch' : ''}:${parts.pages ? 'pages' : ''}:${parts.readPages ? 'read' : ''}`;
+  const key = `${parts.model ? 'model' : ''}:${parts.focus ? 'focus' : ''}:${parts.sketch ? 'sketch' : ''}:${parts.pages ? 'pages' : ''}:${parts.readPages ? 'read' : ''}`;
   const cached = outputSchemas.get(key);
   if (cached) return cached;
   let schema: z.ZodTypeAny = BoardOutputSchema;
+  if (parts.model)
+    schema = BoardOutputSchema.extend({
+      modelEdits: ModelEditsSchema.omit({ reply: true })
+        .optional()
+        .describe(
+          '3D proposal only. Use empty nodes and edges, omit drawings and put reply at top level.',
+        ),
+    });
   if (parts.focus)
     schema = (schema as typeof BoardOutputSchema).extend({
       focusEdits: FocusEditsSchema.optional().describe(

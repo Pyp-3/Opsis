@@ -1,4 +1,5 @@
 import {
+  proposeModel,
   type BoardRequest,
   type BoardTurn,
   type FocusEdits,
@@ -7,12 +8,14 @@ import {
   type BoardGraph,
   type BoardDocument,
   BoardGraphSchema,
+  graphForTurn,
   EMAIL_DEMO,
   DNS_DEMO,
   FocusEditsSchema,
   boundChatMemory,
   applySketchEdits,
 } from '@opsis/schema';
+import { exampleEdits } from './model-examples.js';
 import { outcome, type AgentWork } from './transport.js';
 
 /**
@@ -141,21 +144,38 @@ function demoFocusEdits(input: BoardRequest): FocusEdits | null {
 }
 
 export async function demoBoard(input: BoardRequest, context: Parameters<AgentWork>[0]) {
+  if (input.modelBase && /\b(?:build|make|create|add)\b.*\bhinged bracket\b/i.test(input.prompt)) {
+    try {
+      const modelProposal = proposeModel(
+        input.modelBase,
+        exampleEdits(input.prompt, { scene: input.modelBase }),
+      );
+      return outcome(200, {
+        title: 'Hinged bracket',
+        description: 'A plate with a bore pivots on its left edge.',
+        modelProposal,
+        turn: demoTurn(input, modelProposal.reply),
+      });
+    } catch {
+      return outcome(400, { message: 'Could not prepare this model.' });
+    }
+  }
   const focusEdits =
-    input.board?.nodes.length && /dash|highlight/i.test(input.prompt)
-      ? demoFocusEdits(input)
-      : null;
+    input.board && /dash|highlight/i.test(input.prompt) ? demoFocusEdits(input) : null;
   // The app reviews follow-ups itself, so the demo always answers directly.
   const demoAnswer = (graph: BoardGraph, turn: BoardTurn) => outcome(200, { ...graph, turn });
   if (input.board && focusEdits)
     return demoAnswer(
-      BoardGraphSchema.parse({
-        title: input.board.title,
-        description: input.board.description,
-        nodes: input.board.nodes,
-        edges: input.board.edges,
-        suggestions: input.board.suggestions ?? [],
-      }),
+      graphForTurn(
+        {
+          title: input.board.title,
+          description: input.board.description,
+          nodes: input.board.nodes,
+          edges: input.board.edges,
+          suggestions: input.board.suggestions ?? [],
+        },
+        focusEdits,
+      ),
       demoTurn(
         input,
         focusEdits.update.length === 1

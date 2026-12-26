@@ -80,7 +80,9 @@ export function GenerationReview({
           </button>
         </div>
         <span>
-          {shown.nodes.length} concepts · {shown.edges.length} connections
+          {shown.nodes.length
+            ? `${shown.nodes.length} concepts · ${shown.edges.length} connections`
+            : `${shown.drawings?.length ?? 0} drawings`}
         </span>
         <div className="review-zoom">
           <button
