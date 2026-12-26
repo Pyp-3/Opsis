@@ -329,3 +329,28 @@ demo diagrams and fake CLI runners. No live account is needed.
   footer lets CSS follow wrapping and resizing without guessing a second
   breakpoint. The panel may scroll for long reports. Browser checks cover both
   360 and 390 px and the refresh button.
+
+## Adaptive canvas decisions (2026-12-26)
+
+- **Visual choice.** A plate request produced a construction graph and the
+  validator rejected real standalone plans. The shared prompt and schema let
+  the provider choose, including on resumed turns. A keyword router would
+  misread requests like “draw a flowchart”. Empty answers still need repair,
+  with a narrow exception for validated edits to selected drawings.
+- **Model review.** Chat previously had no route to the editable model.
+  A client supplies a scene to opt in. The host omits local mesh triangles,
+  validates proposed edits against that scene and returns a separate preview.
+  Applying a combined graph and model replacement could silently lose unrelated
+  edits, so a conflicting answer gets one repair. Each medium preserves the
+  other. Grok CLI needs shorter instructions to keep an ordinary turn under
+  its existing argument limit. Large boards can still reach that limit.
+- **Playback.** A graph-only timeline left drawings and models inert.
+  One page script drives the player and shared speech permissions. Anchors
+  follow concepts, free groups follow their visible layers and the 3D stage
+  excludes cutting tools. Dense sketches batch adjacent groups into at most
+  32 steps. A second simulation timer could drift on pause or speed changes,
+  so the same clock drives pose and progress. No playback data enters saves.
+- **Framing.** A quarter-turn plate occupied a small fraction of the viewport
+  when framed as a full revolution. Fitting the hinge arc at its endpoints and
+  extrema keeps the camera still. A per-frame fit would hide motion. Tests
+  check positive and negative sweeps around each axis against sampled poses.

@@ -4,6 +4,22 @@ Last reviewed: 2026-12-26.
 
 ## Current delivery
 
+**Adaptive Chat and canvas playback (2026-12-26).** The previous instructions
+encouraged four to nine concepts and validation required at least one. Regression
+tests reproduced rejected standalone drawings, repairs of valid focus edits,
+a missing 3D path and a graph-only timeline. Chat now supports drawings alone,
+real processes and reviewed editable models. Canvas and shared links play
+visible drawing groups and saved 3D joints. [Try the bracket](docs/MODELS-3D.md#start-in-chat).
+A browser test caught a style collision with docked Chat settings.
+The isolated rerun passed, including reload, guest playback and mixed pages.
+Each turn edits 2D content or the model. Older boards keep their existing content.
+
+Linux checks passed lint, typecheck, Rust checks and 26 tests, 756 Vitest tests
+on Node 26, desktop vet and seven Go packages under the race detector. All 112
+browser scenarios passed on each host. The packaged build passed native
+integration and 30 isolated WebView checks. Fake provider tests cover the
+response choices and repair paths. See the [decisions and limits](docs/REFACTORING.md#adaptive-canvas-decisions-2026-12-26).
+
 **Chat models and subscription limits (2026-12-26).** Chat and Settings now
 read the selected connection’s model list, supported effort levels and reported
 token caps. Chat shows the shared Claude or Codex plan, remaining usage and

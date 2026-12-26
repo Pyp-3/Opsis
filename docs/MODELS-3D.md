@@ -4,6 +4,31 @@ Choose **Model** on a board page. The diagram, Info and model share the same pag
 link and undo history. A model can stand alone on a blank page. To compare designs,
 duplicate the page and edit the copy. The original keeps its own geometry.
 
+## Start in Chat
+
+On a fresh canvas ask **Build a steel hinged bracket, simulate at 1 s and
+show mass**. This example also works in Chat with **Demo · local**. Review
+the geometry, pose and local measurements on Canvas. **Apply model** saves
+the parts and joints in one undo step. **Discard preview** leaves the page
+unchanged. Use **Model** for individual part selection, editing and mesh imports.
+
+For a connected agent, try **Create a 160 mm long aluminium plate with a
+60 mm left edge and 40 mm right edge, 10 mm thick. Cut a central 10 mm
+through-hole. Hinge it on the left through 90 degrees over a two-second
+cycle. Show the mass and the pose at one second.** Chat sends a summary of
+the current scene, including part names and dimensions. Imported vertices and
+faces stay with Opsis. A single turn proposes either 3D changes or 2D content.
+For a matching dimensioned sketch, ask for it in a second turn. On mixed
+pages use **Show 3D** or **Show 2D** to switch views.
+
+**Play the process** starts with the page overview. Attached drawings follow
+their concepts. Standalone groups play together in visible layer order.
+The player highlights each visible solid, then runs the joint simulation.
+The four equal motion steps let you jump to the midpoint of a hinge cycle.
+Play, pause, change speed or scrub without editing the board. Readers with a
+shared link can play it too. Camera position, playback time and temporary
+exploded views are local to the view.
+
 ## Open a working mechanism
 
 Save [Tidewheel.json](examples/Tidewheel.json) to your computer. Choose **Import
