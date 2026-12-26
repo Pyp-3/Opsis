@@ -211,8 +211,61 @@ A hinge sweeps through the specified angle and back. A slider reciprocates throu
 the specified distance. Both follow a cosine stroke. A rotary motor makes one
 positive revolution per cycle. A spring models a step displacement from rest
 with damping ratio 0.2 and the chosen natural period. The timeline repeats at
-the longest cycle, allowing five periods for a spring. These independent joint
-simulations do not solve loads, collision response or constraints between bodies.
+the longest cycle, allowing five periods for a spring.
+
+### Check forces and contact
+
+1. In Chat or Model, choose Demo and ask **Build a drop test** on a fresh board.
+   The 100 mm steel cube starts 300 mm above a pine pad. A 10 N downward
+   force acts in addition to gravity. At 0.1 s it has fallen about 55.4 mm.
+2. Choose **Scan motion** and select **First contact**. The cube should just
+   touch the pad at about 0.2327 s. Scrub to 0.25 s to see the overlap.
+   The scan uses the assembled model even if you move **Explode**.
+3. Choose **Apply model** to keep the parts. In **Model**, select the cube and
+   open **Forces & gravity**. Change gravity to 0 and Force Y to −7.85 N.
+   Keep **Drive by load** checked and choose **Apply forces**. A new scan
+   should find contact at about 0.7746 s. Undo reverses the edit in one step.
+4. Save and reload to play the same motion on Canvas. **Physics** toggles the
+   readings in Model. The scan, highlights and inspection time stay local.
+
+**Forces.** Each visible solid can have one constant world-space force in
+newtons. Enter its application point as an XYZ offset in millimetres from
+the center at rest. The point rotates with a hinge or motor. **Clear force**
+removes the applied force. Gravity affects the entire scene and defaults to
+9.80665 m/s² along negative Y. Set a material for mass and reaction readings.
+
+**Motion.** By default a joint follows its configured motion. **Drive by load**
+lets the axial component of gravity and force change a slider or spring.
+A free slider starts at rest and stops at the absolute travel limit. The
+period sets its playback interval. For a spring, travel sets the unloaded
+equilibrium. Stiffness is mass times the square of the natural angular
+frequency. Both motion and readings use the same time when playing or seeking.
+
+**Readings.** Vectors follow world X, Y, Z order. The reaction force and moment
+are those needed to support the individual part at the specified pivot for
+rotation, or at its center otherwise. Axial effort times velocity gives
+mechanical power. Each part has an independent support. A group name does
+not connect supports. There is no load transfer, impact response, deformation
+or prediction of material failure. The end stop excludes impact impulses.
+
+**Contacts.** Touching parts appear amber and overlapping parts appear red.
+The scan searches between rendered frames for each pair’s first contact,
+including initial contact. It excludes hidden cutters, empty geometry and
+procedural towns. It uses round surfaces for spheres and compatible parallel
+cylinders, including matching bores. Other checks use the calculation mesh.
+A partial check means some pairs or time intervals remain unresolved. Inspect
+the geometry or simplify the scene before drawing conclusions. Contact alone
+does not change a part’s motion.
+
+With a connected provider, try this in either chat.
+
+> Make an aluminium beam 200 × 20 × 10 mm at the origin. Hinge it about Z
+> at the center of its left end. Swing 90 degrees and back over two seconds.
+> Apply 30 N down at the right tip. Show the torque and reactions at 0.5 s
+> under Earth gravity.
+
+At that pose the beam is at 45° and the required torque is about 4.318 N·m.
+Select the beam to check the local results before applying the proposal.
 
 ## 6. Exchange geometry and estimate material
 

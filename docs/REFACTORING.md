@@ -418,3 +418,32 @@ demo diagrams and fake CLI runners. No live account is needed.
   when a provider sends no progress. In the offline demo, “no traffic or data
   packets” left four packets per tick. Normalizing that phrase preserves the
   small example vocabulary. More complex wording still needs a provider.
+
+## Model physics and desktop packaging decisions (2026-12-26)
+
+- **Contact geometry.** Bounds alone marked the inside of a bore as solid.
+  A triangle hierarchy uses [separating axes](https://www.geometrictools.com/Documentation/MethodOfSeparatingAxes.pdf)
+  for crossings and [winding numbers](https://libigl.github.io/tutorial/#generalized-winding-number)
+  for containment. Exact radial tests handle round shafts and spheres because a
+  rotating shaft and an inclined plane both exposed errors from polygon sampling.
+  General curved intersections still depend on the calculation mesh.
+- **Time.** A 0.01 mm obstacle can fall between rendered frames. A worker
+  subdivides intervals using conservative movement bounds and refines the
+  first hit. Fixed-rate sampling missed brief events. An explicit partial
+  result bounds work on large meshes and grazing trajectories.
+- **Loads.** Prescribed strokes could show a moving part without explaining
+  the required effort. Signed tetrahedra give the axial inertia terms from the
+  same geometry as mass. See [polyhedral mass properties](https://www.geometrictools.com/Documentation/PolyhedralMassProperties.pdf)
+  and [Newton–Euler dynamics](https://publish.illinois.edu/ece470-intro-robotics/files/2026/10/ECE470FA26Lec15_new.pdf#page=4).
+  Analytic responses let scrubbing reproduce playback without integrating
+  from the start. Independent supports cannot predict transferred forces or impact.
+- **Model review.** A live spring proposal preserved the force but disabled its
+  effect. The shared prompt now explains zero unloaded travel. One bounded repair
+  can correct an explicit request for loaded spring motion. Inferring a load
+  response for every saved joint would change existing animations.
+- **Windows packaging.** Hosted system tar crashed with exit 3221225477 while
+  writing the runtime after the import check. Go’s archive writer handles the
+  flat Windows deployment and has an extraction round trip and a write-error
+  test. Other targets retain their existing link handling. The cache includes
+  the writer source to prevent reusing an old archive. A retry alone would
+  leave the same failing command in each cold build.
