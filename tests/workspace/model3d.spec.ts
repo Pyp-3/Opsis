@@ -211,6 +211,17 @@ test('a delayed model proposal cannot overwrite a newer edit or follow a reader 
     return () =>
       route.fulfill({ json: { scene: { version: 1, parts: [] }, reply: 'Delayed proposal' } });
   }
+  let requests = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith('/v1/boards/generate')) requests++;
+  });
+  const stopped = await delay();
+  await panel.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(prompt).toBeEnabled();
+  await stopped();
+  await expect(prompt).toHaveValue('Make it red');
+  expect(requests).toBe(1);
+  await expect(panel.getByRole('region', { name: 'Model preview' })).toHaveCount(0);
   const send = await delay();
   await panel.getByRole('button', { name: 'Add sphere' }).click();
   await send();

@@ -223,7 +223,15 @@ export function ModelAssistant({
             onChange={(e) => setPrompt(e.target.value)}
           />
           {pending ? (
-            <button type="button" onClick={() => request.current?.abort()}>
+            <button
+              type="button"
+              onClick={(event) => {
+                // Aborting can turn this same DOM button back into a submit
+                // button before the click's default action runs.
+                event.preventDefault();
+                request.current?.abort();
+              }}
+            >
               Stop
             </button>
           ) : (
