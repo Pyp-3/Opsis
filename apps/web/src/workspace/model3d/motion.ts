@@ -63,12 +63,15 @@ export function pose(solids: Solid[], seconds: number): Solid[] {
     const joint = part.joint;
     const delta: Vector3 = [0, 0, 0];
     delta['XYZ'.indexOf(joint.axis)] = readingAt(solid, seconds)!.position;
-    if (joint.kind === 'slider' || joint.kind === 'spring')
-      return { ...solid, faces: mapFaces(faces, (v) => add(v, delta)) };
     const pivot = add(part.position, joint.pivot);
+    const transform = (v: Vector3) =>
+      joint.kind === 'slider' || joint.kind === 'spring'
+        ? add(v, delta)
+        : add(pivot, rotate(subtract(v, pivot), delta));
     return {
       ...solid,
-      faces: mapFaces(faces, (v) => add(pivot, rotate(subtract(v, pivot), delta))),
+      ...(solid.round && { round: { ...solid.round, center: transform(solid.round.center) } }),
+      faces: mapFaces(faces, transform),
     };
   });
 }
@@ -140,4 +143,33 @@ export function motionBounds(solids: Solid[], framing: 'orbit' | 'sweep' = 'orbi
     return { part, faces: [...faces, [subtract(pivot, radius), pivot, add(pivot, radius)]] };
   });
   return bounds(envelope);
+}
+
+/** Maximum distance any surface point can travel from the interval midpoint.
+ * Used to discard whole time intervals, including between rendered frames. */
+export function motionMargin(solid: Solid, start: number, end: number) {
+  const joint = solid.part.joint;
+  if (!joint) return 0;
+  const half = (end - start) / 2;
+  const omega = (2 * Math.PI) / joint.period;
+  const travel = Math.abs(stroke(solid, joint));
+  if (joint.kind === 'slider') {
+    if (solid.axialAcceleration !== undefined) {
+      const at = (t: number) => readingAt(solid, t)!.position;
+      const mid = at(start + half);
+      return Math.max(Math.abs(at(start) - mid), Math.abs(at(end) - mid));
+    }
+    return Math.min(travel, (half * travel * omega) / 2);
+  }
+  if (joint.kind === 'spring') return (half * travel * omega) / Math.sqrt(1 - 0.2 ** 2);
+  const pivot = add(solid.part.position, joint.pivot);
+  let radius = 0;
+  for (const face of solid.faces)
+    for (const point of face) {
+      const arm = subtract(point, pivot);
+      arm['XYZ'.indexOf(joint.axis)] = 0;
+      radius = Math.max(radius, Math.hypot(...arm));
+    }
+  const rate = joint.kind === 'motor' ? omega : (omega * radians(travel)) / 2;
+  return radius * Math.min(2, half * rate);
 }

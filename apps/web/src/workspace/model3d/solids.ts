@@ -106,14 +106,36 @@ function throughBore(base: ModelPart, tool: ModelPart) {
   );
 }
 
+// Keep exact radial dimensions for mating surfaces. Contact must not
+// depend on whether the two display polygons happen to share a vertex.
+function primitiveSolid(part: ModelPart, body: ModelPart, bore?: Vector3): Solid {
+  const solid: Solid = { part, faces: primitive(body, bore) };
+  const [x, y, z] = body.size;
+  if (x !== z || (bore && bore[0] !== bore[2])) return solid;
+  const round = { center: body.position, radius: x / 2 };
+  if (part.shape === 'sphere' && x === y) solid.round = round;
+  if (part.shape === 'cylinder') {
+    const axis = rotate([0, 1, 0], part.rotation);
+    const joint = part.joint;
+    if (
+      joint &&
+      (joint.kind === 'hinge' || joint.kind === 'motor') &&
+      Math.abs(axis['XYZ'.indexOf(joint.axis)]!) < 1 - 1e-12
+    )
+      return solid;
+    solid.round = { ...round, cylinder: { axis, half: y / 2, bore: (bore?.[0] ?? 0) / 2 } };
+  }
+  return solid;
+}
+
 export function buildSolids(parts: ModelPart[]): Solid[] {
   const resolved = new Map(parts.map((p) => [p.id, { ...p, size: resolvedSize(p, parts) }]));
   return visibleModelParts(parts).map((part) => {
     const body = resolved.get(part.id)!;
-    if (!part.operation) return { part, faces: primitive(body) };
+    if (!part.operation) return primitiveSolid(part, body);
     const cutter = resolved.get(part.operation.tool)!;
     const cut = part.operation.kind === 'subtract';
-    if (cut && throughBore(body, cutter)) return { part, faces: primitive(body, cutter.size) };
+    if (cut && throughBore(body, cutter)) return primitiveSolid(part, body, cutter.size);
     const base = primitive(body),
       tool = primitive(cutter);
     return {
