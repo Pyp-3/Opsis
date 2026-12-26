@@ -23,6 +23,29 @@ import type { ModelPreferences } from '../model-settings';
 import type { useProviderUsage } from '../provider-usage';
 import { recordReportedUsage } from '../reported-usage';
 
+const stages = {
+  starting: 'Preparing 3D preview',
+  thinking: 'Planning model changes',
+  writing: 'Writing model changes',
+  drafting: 'Drafting model changes',
+};
+function PreviewStatus({ stage }: { stage: keyof typeof stages }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = performance.now();
+    const timer = setInterval(
+      () => setSeconds(Math.floor((performance.now() - start) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <p>
+      <span role="status">{stages[stage]}</span> · <span role="timer">{seconds} s</span>
+    </p>
+  );
+}
+
 export type ModelAgents = {
   boardId: string;
   preferences: ModelPreferences;
@@ -49,7 +72,8 @@ export function ModelAssistant({
   const [agent, setAgent] = useState<BoardAgent>('demo');
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
-  const [pending, setPending] = useState(false);
+  const [stage, setStage] = useState<keyof typeof stages | null>(null);
+  const pending = stage !== null;
   const [attachment, attach] = useState<ModelPart | null>(null);
   const [reading, setReading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -60,7 +84,7 @@ export function ModelAssistant({
   useEffect(() => () => request.current?.abort(), []);
   const { preferences, provider, boardId } = agents;
   const blocked = agent !== 'demo' && provider.statusOf(agent).blocked;
-  async function stage(file: File) {
+  async function stageMesh(file: File) {
     setReading(true);
     report('');
     attach(null);
@@ -76,7 +100,7 @@ export function ModelAssistant({
     if (!prompt.trim() || request.current || reading || blocked) return;
     const controller = new AbortController();
     request.current = controller;
-    setPending(true);
+    setStage('starting');
     report('');
     const usages: ReportedUsage[] = [];
     try {
@@ -104,6 +128,7 @@ export function ModelAssistant({
         }),
       });
       const result = await agentResponse(response, (progress) => {
+        if (progress.type === 'phase' && !controller.signal.aborted) setStage(progress.phase);
         if (progress.type === 'usage') {
           const usage = ReportedUsageSchema.safeParse(progress.usage);
           if (usage.success) usages.push(usage.data);
@@ -122,7 +147,7 @@ export function ModelAssistant({
         recordReportedUsage(agent, preferences[agent], usages, 'diagram', boardId);
       if (request.current === controller) {
         request.current = null;
-        setPending(false);
+        setStage(null);
       }
     }
   }
@@ -142,6 +167,7 @@ export function ModelAssistant({
   }
   return (
     <div className="model-assistant">
+      {stage && <PreviewStatus stage={stage} />}
       {error && <p role="alert">{error}</p>}
       {proposal ? (
         <ModelReview
@@ -196,7 +222,7 @@ export function ModelAssistant({
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = '';
-              if (file) void stage(file);
+              if (file) void stageMesh(file);
             }}
           />
           <button

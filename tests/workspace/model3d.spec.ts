@@ -216,6 +216,7 @@ test('a delayed model proposal cannot overwrite a newer edit or follow a reader 
     if (request.url().endsWith('/v1/boards/generate')) requests++;
   });
   const stopped = await delay();
+  await expect(panel.getByRole('status').filter({ hasText: 'Preparing 3D preview' })).toBeVisible();
   await panel.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(prompt).toBeEnabled();
   await stopped();
