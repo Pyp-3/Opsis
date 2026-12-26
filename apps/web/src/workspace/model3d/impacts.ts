@@ -32,6 +32,7 @@ const speed = (c: Contact) => c.upper.velocity - c.lower.velocity;
 const distanceTolerance = 1e-8; // mm
 const tolerance = 1e-9;
 const settleSpeed = 1; // mm/s
+const justAfter = (a: number, b: number) => a > b && a - b <= Number.EPSILON * 8 * Math.abs(b);
 const travel = (s: Motion, t: number) => s.position + t * (s.velocity + 0.5 * s.acceleration * t);
 
 function track(axis: number): ImpactTrack {
@@ -66,6 +67,30 @@ function project(contacts: Contact[], quantity: 'velocity' | 'acceleration') {
     if (residual < tolerance) return true;
   }
   return false;
+}
+
+// Parallel fixed supports on the same side of a slider impose an
+// identical constraint. With no rotational freedom or contact stiffness
+// the individual reactions are indeterminate. Assign equal shares so
+// the parts list order cannot determine which support gets the load.
+function shareSupportLoads(touching: Contact[]) {
+  for (const side of ['lower', 'upper'] as const) {
+    const groups = new Map<Body, Contact[]>();
+    for (const c of touching) {
+      if (c.stop || c[side].inverse === 0 || c[side === 'lower' ? 'upper' : 'lower'].inverse !== 0)
+        continue;
+      const group = groups.get(c[side]) ?? [];
+      group.push(c);
+      groups.set(c[side], group);
+    }
+    for (const group of groups.values()) {
+      if (group.length < 2) continue;
+      for (const key of ['force', 'impulse'] as const) {
+        const share = group.reduce((total, c) => total + c[key], 0) / group.length;
+        for (const c of group) c[key] = share;
+      }
+    }
+  }
 }
 
 // Smallest closing root of g + v*t + a*t²/2 = 0. Rationalizing
@@ -156,6 +181,7 @@ export function withImpacts(solids: Solid[], restitution: number, duration: numb
       }
       break;
     }
+    if (touching.length > 1) shareSupportLoads(touching);
     const transfer = new Map<Body, number>();
     for (const c of touching) {
       function record(self: Body, other: Body, sign: number) {
@@ -188,8 +214,14 @@ export function withImpacts(solids: Solid[], restitution: number, duration: numb
     for (const c of contacts) dt = Math.min(dt, arrival(c));
     const remaining = duration - seconds;
     for (const s of bodies) advance(s, Math.min(dt, remaining));
-    if (dt > remaining) break;
-    seconds += dt;
+    if (dt > remaining) {
+      if (
+        !justAfter(dt, remaining) ||
+        !contacts.some((c) => Math.abs(gap(c)) <= distanceTolerance && speed(c) < 0)
+      )
+        break;
+      seconds = duration;
+    } else seconds += dt;
   }
   return solids.map((s, i) => ({ ...s, impact: bodies[i]!.track }));
 }
@@ -199,14 +231,15 @@ function segmentAt(track: ImpactTrack, seconds: number) {
     hi = track.segments.length;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
-    if (track.segments[mid]!.seconds > seconds) hi = mid;
+    const start = track.segments[mid]!.seconds;
+    if (start > seconds && !justAfter(start, seconds)) hi = mid;
     else lo = mid;
   }
   return track.segments[lo]!;
 }
 export function impactMotion(track: ImpactTrack, seconds: number): Motion {
   const s = segmentAt(track, seconds);
-  const dt = seconds - s.seconds;
+  const dt = Math.max(0, seconds - s.seconds);
   return {
     position: travel(s, dt),
     velocity: s.velocity + s.acceleration * dt,

@@ -120,3 +120,35 @@ it('holds at the actual slider limit when an obstacle is beyond it', () => {
   expect(loadAt(bodies[1]!, 1, 10)?.transferred[1]).toBe(0);
   expect(scanMotion(bodies, 2).pairs).toEqual([]);
 });
+
+it('shares simultaneous impacts and sustained force between equivalent fixed supports in either order', () => {
+  const bridge: ModelPart = { ...mass, size: [200, 100, 100], position: [0, 300, 0] };
+  const left: ModelPart = { ...pad, size: [50, 100, 100], position: [-75, -50, 0] };
+  const right: ModelPart = { ...left, id: 'right', position: [75, -50, 0] };
+  for (const parts of [
+    [bridge, left, right],
+    [right, bridge, left],
+  ]) {
+    const solids = sceneSolids({ ...scene, restitution: 0, parts });
+    for (const support of solids.filter((s) => !s.part.joint)) {
+      expect(loadAt(support, 1, 10)!.transferred[1]).toBeCloseTo(-78.5, 8);
+      expect(support.impact!.events[0]!.impulse).toBeCloseTo(-7.85 * Math.sqrt(5), 8);
+    }
+    const slider = solids.find((s) => s.part.joint)!;
+    expect(slider.impact?.events).toHaveLength(2);
+    expect(loadAt(slider, 1, 10)!.transferred[1]).toBeCloseTo(157, 8);
+  }
+});
+
+it('resolves impacts that round a single ulp beyond a seek time or cycle endpoint', () => {
+  for (const period of [0.24, 1]) {
+    const parts: ModelPart[] = [
+      { ...mass, position: [0, 332.528, 0], joint: { ...mass.joint!, period } },
+      pad,
+    ];
+    const bodies = sceneSolids({ ...scene, parts, restitution: 0, gravity: 9.81 });
+    expect(bodies[0]!.impact?.events[0]?.seconds).toBeCloseTo(0.24, 14);
+    expect(readingAt(bodies[0]!, 0.24)!.velocity).toBe(0);
+    expect(loadAt(bodies[1]!, 0.24, 9.81)!.transferred[1]).toBeCloseTo(-7.85 * 9.81, 7);
+  }
+});
