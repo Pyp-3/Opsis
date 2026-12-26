@@ -47,7 +47,7 @@ export function ModelViewport({
   const { view, setView, zoom, reset, preset, controls } = useModelCamera(
     canvas,
     home,
-    (clientX, clientY) => {
+    (clientX, clientY, camera) => {
       const el = canvas.current!,
         r = el.getBoundingClientRect();
       const x = Math.floor(((clientX - r.left) * el.width) / r.width),
@@ -56,7 +56,7 @@ export function ModelViewport({
       // Line drawings need a depth buffer only when picking. Reuse the same
       // triangle visibility rules as shaded surfaces, including holes.
       if (wireframe && solids.length && !hit.current)
-        hit.current = renderModel(solids, view, new ImageData(el.width, el.height), null, frame);
+        hit.current = renderModel(solids, camera, new ImageData(el.width, el.height), null, frame);
       select(solids[hit.current?.[y * el.width + x] ?? -1]?.part.id ?? null);
     },
   );

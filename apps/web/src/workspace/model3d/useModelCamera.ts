@@ -18,7 +18,7 @@ const point = (e: ViewEvent): Point => ({ x: e.clientX, y: e.clientY });
 export function useModelCamera(
   canvas: RefObject<HTMLCanvasElement | null>,
   home: Camera,
-  pick: (x: number, y: number) => void,
+  pick: (x: number, y: number, view: Camera) => void,
 ) {
   const [view, setView] = useState(home);
   const contacts = useRef(new Map<number, Point>());
@@ -107,7 +107,7 @@ export function useModelCamera(
       !drag.moved &&
       distance(point(e), drag.start) < 3
     )
-      pick(e.clientX, e.clientY);
+      pick(e.clientX, e.clientY, view);
   }
   function onKeyDown(e: KeyboardEvent<HTMLCanvasElement>) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
