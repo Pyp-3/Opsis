@@ -52,6 +52,11 @@ export function ModelViewport({
         r = el.getBoundingClientRect();
       const x = Math.floor(((clientX - r.left) * el.width) / r.width),
         y = Math.floor(((clientY - r.top) * el.height) / r.height);
+      if (x < 0 || y < 0 || x >= el.width || y >= el.height) return;
+      // Line drawings need a depth buffer only when picking. Reuse the same
+      // triangle visibility rules as shaded surfaces, including holes.
+      if (wireframe && solids.length && !hit.current)
+        hit.current = renderModel(solids, view, new ImageData(el.width, el.height), null, frame);
       select(solids[hit.current?.[y * el.width + x] ?? -1]?.part.id ?? null);
     },
   );
@@ -85,11 +90,11 @@ export function ModelViewport({
       const camera = projection(solids, view, element.width, element.height, frame);
       if (town) setStreets(drawTown(context, town, camera, wireframe, ratio));
       hit.current = null;
-      if (solids.length) {
+      if (wireframe) paintWireframe(context, solids, camera.project, selected, ratio);
+      else if (solids.length) {
         const image = context.createImageData(element.width, element.height);
         hit.current = renderModel(solids, view, image, selected, frame);
-        if (wireframe) paintWireframe(context, solids, camera.project, selected, ratio);
-        else if (town) {
+        if (town) {
           // putImageData clears the background, so composite shaded parts separately.
           const layer = document.createElement('canvas');
           layer.width = image.width;

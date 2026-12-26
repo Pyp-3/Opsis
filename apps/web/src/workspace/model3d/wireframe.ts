@@ -3,9 +3,13 @@ import { dot, type Vector3 } from '@opsis/schema';
 import { normal, unit, type Solid } from './geometry';
 
 type Segment = [Vector3, Vector3];
+const prepared = new WeakMap<Solid, Segment[]>();
+
 /** Join matching vertices despite rotation roundoff. A common edge in a flat
  * face is a triangulation seam and would draw a diagonal across every box. */
 export function wireEdges(solid: Solid): Segment[] {
+  const prior = prepared.get(solid);
+  if (prior) return prior;
   const edges = new Map<string, { line: Segment; normal: Vector3; seam: boolean }>();
   const key = (v: Vector3) => v.map((n) => Math.round(n * 1e7)).join(',');
   for (const face of stitchedFaces(solid)) {
@@ -21,7 +25,9 @@ export function wireEdges(solid: Solid): Segment[] {
       else edge.seam = dot(edge.normal, n) > 1 - 1e-9;
     }
   }
-  return [...edges.values()].filter((edge) => !edge.seam).map((edge) => edge.line);
+  const lines = [...edges.values()].filter((edge) => !edge.seam).map((edge) => edge.line);
+  prepared.set(solid, lines);
+  return lines;
 }
 export function paintWireframe(
   ctx: CanvasRenderingContext2D,
