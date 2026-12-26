@@ -1,3 +1,4 @@
+import type { ImpactTrack } from './impacts';
 import { cross, rotate, radians, type ModelPart, type Vector3 as V } from '@opsis/schema';
 
 export type Triangle = [V, V, V];
@@ -6,6 +7,7 @@ export type Solid = {
   faces: Triangle[];
   round?: { center: V; radius: number; cylinder?: { axis: V; half: number; bore: number } };
   axialAcceleration?: number;
+  impact?: ImpactTrack;
 };
 export const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const subtract = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

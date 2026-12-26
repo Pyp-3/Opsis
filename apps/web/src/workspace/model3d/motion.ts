@@ -1,3 +1,4 @@
+import { impactMotion } from './impacts';
 import { radians, rotate, type ModelPart, type Vector3 } from '@opsis/schema';
 import { add, bounds, mapFaces, subtract, type Solid } from './geometry';
 
@@ -45,6 +46,7 @@ function stroke(solid: Solid, joint: Joint) {
 export function readingAt(solid: Solid, seconds: number) {
   const j = solid.part.joint;
   if (!j) return;
+  if (solid.impact) return impactMotion(solid.impact, seconds);
   const a = solid.axialAcceleration;
   if (a === undefined) return displacement(j, seconds);
   const travel = stroke(solid, j);
@@ -120,6 +122,16 @@ export function motionBounds(solids: Solid[], framing: 'orbit' | 'sweep' = 'orbi
     const { part, faces } = solid;
     const j = part.joint;
     if (!j || !faces.length) return { part, faces };
+    if (solid.impact) {
+      const { axis, low, high } = solid.impact;
+      const shifted = (value: number) =>
+        mapFaces(faces, (point) => {
+          const p: Vector3 = [...point];
+          p[axis] = p[axis]! + value;
+          return p;
+        });
+      return { part, faces: [...shifted(low), ...shifted(high)] };
+    }
     if (j.kind === 'slider' || j.kind === 'spring') {
       const shift: Vector3 = [0, 0, 0];
       shift['XYZ'.indexOf(j.axis)] = stroke(solid, j) * (j.kind === 'spring' ? 1.53 : 1);
@@ -151,6 +163,7 @@ export function motionMargin(solid: Solid, start: number, end: number) {
   const joint = solid.part.joint;
   if (!joint) return 0;
   const half = (end - start) / 2;
+  if (solid.impact) return half * solid.impact.maxSpeed;
   const omega = (2 * Math.PI) / joint.period;
   const travel = Math.abs(stroke(solid, joint));
   if (joint.kind === 'slider') {

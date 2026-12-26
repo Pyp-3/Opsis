@@ -1,3 +1,4 @@
+import { unresolved } from './impacts';
 import type { Solid } from './geometry';
 import { motionMargin, pose } from './motion';
 import { contact, possibleContact, spend, type Budget, type Contact } from './surface-contact';
@@ -29,7 +30,7 @@ export function contactsAt(solids: Solid[], seconds: number, limit = 2_000_000):
     const state = contact(a, b, budget);
     if (state) pairs.push({ a: a.part.id, b: b.part.id, state });
   });
-  return { pairs, incomplete: !complete };
+  return { pairs, incomplete: !complete || solids.some((s) => unresolved(s, seconds)) };
 }
 
 // Search earliest intervals first. A separating axis wider than both motion
@@ -47,6 +48,13 @@ export function scanMotion(solids: Solid[], duration: number, limit = 8_000_000)
       return;
     }
     if (!a.part.joint && !b.part.joint) return;
+    const impact = a.impact?.events.find(
+      (event) => event.other === b.part.id && event.seconds <= duration,
+    );
+    if (impact) {
+      pairs.push({ ...pair, state: 'contact', seconds: impact.seconds });
+      return;
+    }
     let possible = Infinity;
     const at = (seconds: number) => {
       spend(budget, a.faces.length + b.faces.length);
@@ -87,5 +95,8 @@ export function scanMotion(solids: Solid[], duration: number, limit = 8_000_000)
     }
     if (!search(0, duration, 0) && Number.isFinite(possible)) uncertain = true;
   });
-  return { pairs: pairs.sort((a, b) => a.seconds - b.seconds), incomplete: !complete || uncertain };
+  return {
+    pairs: pairs.sort((a, b) => a.seconds - b.seconds),
+    incomplete: !complete || uncertain || solids.some((s) => unresolved(s, duration)),
+  };
 }
