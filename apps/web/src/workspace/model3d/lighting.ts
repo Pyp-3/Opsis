@@ -1,5 +1,5 @@
-import { resolvedSize, type ModelPart, type Vector3 } from '@opsis/schema';
-import { primitive, add, dot, normal, scale, unit, type Solid } from './geometry';
+import { dot, resolvedSize, type ModelPart, type Vector3 } from '@opsis/schema';
+import { primitive, add, normal, scale, unit, type Solid } from './geometry';
 
 type Normals = [Vector3, Vector3, Vector3];
 const prepared = new WeakMap<Solid, Normals[]>();

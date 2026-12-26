@@ -2,6 +2,7 @@ import { wireEdges } from './wireframe';
 import { buildSolids } from './solids';
 import { it, expect } from 'vitest';
 import {
+  dot,
   BoardDocumentSchema,
   createEmptyBoard,
   duplicateBoardPage,
@@ -11,7 +12,7 @@ import {
   ModelSceneSchema,
   modelPart,
 } from '@opsis/schema';
-import { bounds, dot, normal, primitive, subtract } from './geometry';
+import { bounds, normal, primitive, subtract } from './geometry';
 import { homeView, renderModel } from './project';
 import { withoutIllustrations } from '../model';
 

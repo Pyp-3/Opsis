@@ -1,6 +1,6 @@
 import { stitchedFaces } from './solids';
-import type { Vector3 } from '@opsis/schema';
-import { dot, normal, unit, type Solid } from './geometry';
+import { dot, type Vector3 } from '@opsis/schema';
+import { normal, unit, type Solid } from './geometry';
 
 type Segment = [Vector3, Vector3];
 /** Join matching vertices despite rotation roundoff. A common edge in a flat

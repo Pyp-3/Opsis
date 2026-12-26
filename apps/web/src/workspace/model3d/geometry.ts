@@ -1,31 +1,12 @@
-import type { ModelPart, Vector3 as V } from '@opsis/schema';
+import { cross, rotate, radians, type ModelPart, type Vector3 as V } from '@opsis/schema';
 
 export type Triangle = [V, V, V];
 export type Solid = { part: ModelPart; faces: Triangle[] };
 export const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const subtract = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const scale = (v: V, n: number): V => [v[0] * n, v[1] * n, v[2] * n];
-export const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const cross = ([a, b, c]: V, [x, y, z]: V): V => [
-  b * z - c * y,
-  c * x - a * z,
-  a * y - b * x,
-];
 export const normal = ([a, b, c]: Triangle) => cross(subtract(b, a), subtract(c, a));
 export const unit = (v: V): V => scale(v, 1 / (Math.hypot(...v) || 1));
-export const radians = (degrees: number) => (degrees * Math.PI) / 180;
-export function rotate([x, y, z]: V, angles: V): V {
-  const [a, b, c] = angles;
-  const turn = (v: number, w: number, d: number): [number, number] => {
-    const s = Math.sin(radians(d)),
-      t = Math.cos(radians(d));
-    return [v * t - w * s, v * s + w * t];
-  };
-  [y, z] = turn(y, z, a);
-  [z, x] = turn(z, x, b);
-  [x, y] = turn(x, y, c);
-  return [x, y, z];
-}
 export function bounds(solids: Solid[]) {
   const low: V = [Infinity, Infinity, Infinity],
     high: V = [-Infinity, -Infinity, -Infinity];

@@ -1,10 +1,15 @@
-import { visibleModelParts, resolvedSize, type ModelPart, type Vector3 } from '@opsis/schema';
+import {
+  dot,
+  rotate,
+  visibleModelParts,
+  resolvedSize,
+  type ModelPart,
+  type Vector3,
+} from '@opsis/schema';
 import {
   add,
-  dot,
   normal,
   primitive,
-  rotate,
   scale,
   subtract,
   unit,

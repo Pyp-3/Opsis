@@ -1,5 +1,5 @@
-import type { ModelPart, Vector3 } from '@opsis/schema';
-import { add, bounds, mapFaces, radians, rotate, subtract, type Solid } from './geometry';
+import { radians, rotate, type ModelPart, type Vector3 } from '@opsis/schema';
+import { add, bounds, mapFaces, subtract, type Solid } from './geometry';
 
 export type Joint = NonNullable<ModelPart['joint']>;
 

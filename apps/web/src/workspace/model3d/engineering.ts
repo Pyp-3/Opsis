@@ -1,5 +1,5 @@
-import { MODEL_DENSITIES, type Vector3 } from '@opsis/schema';
-import { add, bounds, dot, normal, scale, subtract, type Solid } from './geometry';
+import { dot, MODEL_DENSITIES, type Vector3 } from '@opsis/schema';
+import { add, bounds, normal, scale, subtract, type Solid } from './geometry';
 
 /** Integrate signed tetrahedra relative to a nearby point for numerical stability.
  * Reversed inner walls subtract both volume and first moment. */

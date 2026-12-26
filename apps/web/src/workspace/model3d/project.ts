@@ -1,6 +1,6 @@
-import type { Vector3 as V } from '@opsis/schema';
+import { cross, dot, radians, type Vector3 as V } from '@opsis/schema';
 import { lightMeter, surfaceNormals } from './lighting';
-import { bounds, cross, dot, radians, subtract, type Solid } from './geometry';
+import { bounds, subtract, type Solid } from './geometry';
 
 export const homeView = { yaw: 32, pitch: 26, zoom: 1, x: 0, y: 0 };
 export type Camera = typeof homeView;
