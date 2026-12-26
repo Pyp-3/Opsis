@@ -67,6 +67,8 @@ const MeshSchema = z
       )
     );
   }, 'The mesh needs closed, consistently outward faces.');
+export const EARTH_GRAVITY = 9.80665;
+export const GravitySchema = z.number().finite().min(0).max(1000);
 const axis = z.enum(['X', 'Y', 'Z']);
 export const ModelPartSchema = z
   .object({
@@ -79,7 +81,15 @@ export const ModelPartSchema = z
         axis,
         pivot: vector(coordinate),
         travel: coordinate,
+        responsive: z.boolean().optional(),
         period: z.number().finite().min(0.2).max(60),
+      })
+      .strict()
+      .optional(),
+    load: z
+      .object({
+        force: vector(z.number().finite().min(-1e6).max(1e6)),
+        offset: vector(coordinate),
       })
       .strict()
       .optional(),
@@ -107,6 +117,7 @@ export const ModelSceneSchema = z
   .object({
     version: z.literal(1),
     town: TownSchema.optional(),
+    gravity: GravitySchema.optional(),
     wireframe: z.boolean().optional(),
     parts: z.array(ModelPartSchema).max(MAX_MODEL_PARTS),
   })
@@ -123,8 +134,21 @@ export const ModelSceneSchema = z
         });
       if ((part.shape === 'extrusion') !== !!part.profile)
         ctx.addIssue({ code: 'custom', message: 'Only extrusions require a profile.' });
+      if (
+        part.joint?.responsive &&
+        (!part.material || !['slider', 'spring'].includes(part.joint.kind))
+      )
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Load response requires a material and a slider or spring.',
+        });
       if (part.operation) {
         const tool = parts.find((p) => p.id === part.operation?.tool);
+        if (tool?.load)
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Remove the load before using a part as a hidden cutting tool.',
+          });
         if (
           !tool ||
           part.mesh ||

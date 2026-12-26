@@ -125,3 +125,41 @@ it('retains the chosen wireframe view while editing a solid', () => {
   ).toBe(true);
   expect(proposeModel(viewed, { ...edit, wireframe: false }).scene.wireframe).toBe(false);
 });
+
+it('applies a reviewed force, gravity and load response without changing the saved input', () => {
+  const falling = { ...joint, kind: 'slider', axis: 'Y', responsive: true };
+  const load = { force: [0, -20, 0], offset: [10, 0, 0] };
+  const result = proposeModel(scene, {
+    ...edit,
+    gravity: 1.62,
+    upsert: [{ id: base.id, load, joint: falling }],
+    actions: { analyze: true, simulateAt: 0.25 },
+  });
+  expect(result.scene.gravity).toBe(1.62);
+  expect(result.scene.parts[0]).toMatchObject({ load, joint: falling });
+  expect(result.actions?.analyze).toBe(true);
+  expect(scene.parts[0]?.load).toBeUndefined();
+  expect(
+    proposeModel(result.scene, { ...edit, upsert: [{ id: base.id, clear: ['load', 'joint'] }] })
+      .scene.parts[0],
+  ).toEqual(base);
+});
+it('rejects unbounded loads, hidden tools, unsupported response and analysis without solids', () => {
+  const load = { force: [10, 0, 0], offset: [0, 0, 0] };
+  for (const invalid of [
+    { gravity: -1 },
+    { gravity: Infinity },
+    { upsert: [{ id: base.id, load: { ...load, force: [Infinity, 0, 0] } }] },
+    { upsert: [{ id: base.id, load: { ...load, offset: [0, 0, 100001] } }] },
+    {
+      upsert: [
+        { id: base.id, operation: { kind: 'subtract', tool: bore.id } },
+        { id: bore.id, load },
+      ],
+    },
+    { upsert: [{ id: base.id, joint: { ...joint, responsive: true } }] },
+    { upsert: [{ id: bore.id, joint: { ...joint, kind: 'spring', responsive: true } }] },
+    { remove: [base.id, bore.id], town: { rows: 3 }, actions: { analyze: true } },
+  ])
+    expect(() => proposeModel(scene, { ...edit, ...invalid })).toThrow();
+});
