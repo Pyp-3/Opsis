@@ -162,7 +162,13 @@ if (!process.argv.includes('--reuse-runtime')) {
       ],
       join(runtime, 'api'),
     );
-    run(tar, ['-czf', join(desktop, 'bundle/runtime.tar.gz'), '-C', runtime, '.']);
+    const bundle = join(desktop, 'bundle/runtime.tar.gz');
+    if (windows) {
+      // Do not cache a partially written archive if the packer fails.
+      const packed = join(stage, 'runtime.tar.gz');
+      run('go', ['run', './internal/runtimepack', runtime, packed], desktop);
+      cpSync(packed, bundle);
+    } else run(tar, ['-czf', bundle, '-C', runtime, '.']);
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }

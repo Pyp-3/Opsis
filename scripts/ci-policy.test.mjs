@@ -303,6 +303,7 @@ test('speech reuse is exact-source, target and Node-version only; app identity i
     'apps/api/src/**',
     'packages/schema/src/**',
     'scripts/build-desktop.mjs',
+    'apps/desktop/internal/runtimepack/main.go',
   ])
     assert.ok(key.includes(input), input);
   assert.ok(
