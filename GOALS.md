@@ -4,6 +4,23 @@ Last reviewed: 2026-12-26.
 
 ## Current delivery
 
+**Loads, contact and CI (2026-12-26).** [Physics](docs/MODELS-3D.md#check-forces-and-contact)
+checks assembled parts, seeks first contact and reports rigid-body reactions.
+Gravity and forces persist. Sliders and springs can respond to loads. Live
+Claude and Codex proposals on both hosts matched the drop (0.2327 s), hinge
+(4.318 N·m), spring (−7.876 mm) and shaft checks after correcting an ignored
+spring load. Four live models survived desktop import and reload. Tests and
+provider setup stayed isolated. Impacts, load transfer and deformation remain
+outside the solver. [Decisions](docs/REFACTORING.md#model-physics-and-desktop-packaging-decisions-2026-12-26)
+cover mesh and scan limits and the Windows system tar crash in CI.
+
+Linux passed lint, typecheck, 26 Rust tests, 802 Vitest tests on Node 26,
+19 release checks, desktop vet, eight Go race-test packages, a fresh build,
+native integration, 30 hidden WebView checks and 120 browser tests per host.
+Interrupted native checks passed on full reruns. The Windows packer passed
+round-trip tests and cross-compilation. Confirm the hosted Windows build
+and macOS runner availability in this delivery’s Actions run.
+
 **3D inspection and generation (2026-12-26).** [Camera controls](docs/MODELS-3D.md#1-create-and-inspect-parts)
 now support pinch, pointer zoom, keyboard navigation and framing a part.
 Regressions reproduced false cut edges, unstable thin remnants, displaced
