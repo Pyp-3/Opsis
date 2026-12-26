@@ -4,6 +4,25 @@ Last reviewed: 2026-12-26.
 
 ## Current delivery
 
+**Chat models and subscription limits (2026-12-26).** Chat and Settings now
+read the selected connection’s model list, supported effort levels and reported
+token caps. Chat shows the shared Claude or Codex plan, remaining usage and
+resets. An explicit model survives a missing entry and reload. Regression tests
+caught out-of-order or failed refreshes, misattributed windows, a missed weekly
+day counter and expired limits. [Provider coverage](docs/PROVIDERS.md#model-discovery)
+and [decisions](docs/REFACTORING.md#chat-model-discovery-decisions-2026-12-26)
+document the fallback for Kimi CLI and custom executables. Usage for connections
+without a report remains unknown.
+
+All 11 targeted browser cases passed after separating the catalogue announcement
+from the existing configuration status and targeting the connection selector by
+its accessible name. A 360 px test reproduced and verified the fix for a clipped
+usage panel. After a concurrent desktop timeout and a restart for that layout
+fix, all 110 browser cases passed on each host with the original timeouts.
+Linux checks passed lint, typecheck, 26 Rust tests, 746 Vitest tests on Node 26,
+Go vet, seven Go race-tested packages, the desktop build, native integration and
+30 hidden WebView checks. Tests use isolated hosts and fake reports.
+
 **3D Model assistant (2026-12-26).** Extended the shared provider instructions
 and edit contract beyond primitives. A single reviewed proposal can now update
 materials, assemblies, profiles, Boolean tools, linked dimensions and all four

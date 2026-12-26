@@ -297,3 +297,35 @@ demo diagrams and fake CLI runners. No live account is needed.
   the provider. The name is visible. The inspector and review share readers and
   writers so their limits agree. A separate save click keeps export explicit,
   since discarding a preview cannot take back a downloaded file.
+
+## Chat model discovery decisions (2026-12-26)
+
+- **Discovery and privacy.** The two pickers used a fixed list and could miss
+  newer releases. Both hosts now run the same metadata parser behind a members-only
+  endpoint. An account JSON dump would expose identity data, so the endpoint
+  returns validated display fields and never accepts paths or arguments. A
+  provider may change its output format. Built-in choices and explicit IDs keep
+  the picker usable when that happens.
+- **Selection and suggestions.** Replacing an unlisted choice with the first
+  reported model could change pricing. The picker keeps the ID and marks the
+  discrepancy. Suggestions use reported efforts and avoid exhausted windows.
+  Only the model and effort change on acceptance, so a CLI profile keeps its
+  connection. An unlisted ID may still be rejected by the provider.
+- **Usage and resets.** Fixture tests reproduced a weekly line lost to an
+  optional day counter, an expired full session masking an active week, and
+  Codex buckets missed or applied to another model with a similar name. The
+  shared parser accepts the counter and keyed buckets, scopes versioned IDs
+  exactly and retains family matching for names like Sonnet. Inferring quota
+  from a plan name would break on account-specific limits, so missing values
+  stay unknown.
+- **Refresh ordering.** Delayed checks replaced newer streamed usage on both
+  hosts. In the browser an older snapshot moved usage backwards, and a failed
+  refresh left the check button disabled. Preserve fresher observations, cancel
+  obsolete model lookups and enable another check after failure. Serializing all
+  lookups would stall provider switches. Reports may still lag a login or key
+  change until the next check, with a one-minute host cache.
+- **Phone layout.** A 360 px viewport reproduced a usage panel starting 166 px
+  off screen when the pill wrapped. Positioning the panel inside the composer
+  footer lets CSS follow wrapping and resizing without guessing a second
+  breakpoint. The panel may scroll for long reports. Browser checks cover both
+  360 and 390 px and the refresh button.

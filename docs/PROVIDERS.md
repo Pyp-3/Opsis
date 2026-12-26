@@ -154,11 +154,42 @@ only a generic abort, so a slow generation is reported as taking too long rather
 than as a CLI login/usage failure. Restricted/full-access limits remain three/ten
 minutes; late answers are not accepted and failures are not automatically retried.
 
+## Model discovery
+
+Open **Chat → Model settings** or **Settings → Agents and models**. Opsis asks the
+selected connection for its current models, supported effort levels and plan when
+available. Choose **Refresh models** to check again. A model appearing in the list
+does not guarantee access for a particular request. Opsis keeps the model ID you
+chose even if a later report omits it. A missing ID remains editable under
+**Custom model ID**. Only your explicit choice is saved to your account.
+
+| Connection  | Source of choices and limits                                                                                                                                                                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code | [Initialization metadata](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinitializeresponse) for the model list, efforts and subscription. The local usage report supplies session and weekly limits.                                           |
+| Codex CLI   | [App server](https://developers.openai.com/codex/app-server/) methods `model/list`, `account/read` and `account/rateLimits/read` for visible models, efforts, plan and usage windows.                                                                           |
+| Kimi        | [API models](https://platform.kimi.ai/docs/api/list-models) with context size when supplied. The [CLI](https://moonshotai.github.io/kimi-cli/en/reference/kimi-command.html) uses the fallback picker because Opsis has no verified noninteractive list for it. |
+| Grok        | [Language models](https://docs.grok.com/developers/rest-api-reference/inference/models) on the API or recognizable slugs from [`grok models`](https://docs.grok.com/build/cli/reference).                                                                       |
+| Antigravity | [Gemini models](https://ai.google.dev/api/models) that support content generation, with reported token limits, or recognizable slugs from [`agy models`](https://antigravity.google/docs/cli/headless/).                                                        |
+
+Token limits describe the size of a request or response. They do not measure
+remaining subscription usage. When the connection cannot supply a list, the
+picker offers built-in options, saved profiles and custom IDs. A personal CLI path
+also uses this fallback so the host never probes a path supplied by a member.
+Task suggestions avoid models with a reported exhausted window and require an
+explicit click to apply. Your connection and spending controls stay unchanged.
+
+Signed-in members can request `POST /v1/providers/models` with only `provider`
+and `connection` (`cli` or `api`). Both hosts share a one-minute cache per
+connection. The visible picker checks again every five minutes. Discovery reads
+metadata without a chat turn. It returns at most 250 entries and marks partial
+lists. Provider keys, account identifiers, raw responses and CLI output stay on
+the host. Set `OPSIS_LIMIT_CHECKS=off` to disable discovery and usage checks.
+
 ## Subscription limits (Claude and Codex CLIs)
 
 Beside the composer, a meter shows how much of the host's Claude or Codex subscription
 windows are used and when each resets, as the provider itself reports it: for example
-`5h 12% · Week 41%`. Open it for every window, the plan (where reported), when the report
+`5h 12% · Week 41%`. Open it for each remaining percentage, the plan (where reported), when the report
 was taken and **Check now**. A model with its own window (such as Claude's weekly Sonnet
 window, or a Codex limit for one model) is marked in the model picker when that window is
 nearly or fully used, and the meter applies only the windows that count the chosen model.
