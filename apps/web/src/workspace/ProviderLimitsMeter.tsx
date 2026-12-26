@@ -50,12 +50,14 @@ export function ProviderLimitsMeter({
   provider,
   model,
   entry,
+  plan,
   now,
   onCheck,
 }: {
   provider: LimitProvider;
   model: string;
   entry: ProviderLimitsEntry | null;
+  plan: string | null;
   now: number;
   onCheck: () => void;
 }) {
@@ -83,6 +85,7 @@ export function ProviderLimitsMeter({
   }, [open]);
 
   const limits = entry?.limits ?? null;
+  const subscription = plan ?? limits?.plan;
   const standing = limitStanding(limits, model, new Date(now));
   const current = (limits?.windows ?? []).filter(
     (window) =>
@@ -95,7 +98,10 @@ export function ProviderLimitsMeter({
       : current.length
         ? current
             .slice(0, 2)
-            .map((window) => `${shortLabel(window)} ${Math.round(window.usedPercent ?? 0)}%`)
+            .map(
+              (window) =>
+                `${shortLabel(window)} ${window.usedPercent === null ? '—' : Math.round(window.usedPercent) + '%'}`,
+            )
             .join(' · ')
         : entry?.checking
           ? 'Checking limits…'
@@ -133,7 +139,9 @@ export function ProviderLimitsMeter({
         >
           <header>
             <strong>{name} limits</strong>
-            {limits?.plan && <span className="limits-plan">{limits.plan} plan</span>}
+            <span className="limits-plan">
+              {subscription ? subscription + ' plan' : 'Plan not reported'}
+            </span>
           </header>
           <p className="limits-note">
             Reported by {name} for this host’s CLI login, which everyone here shares. For{' '}
@@ -169,6 +177,9 @@ export function ProviderLimitsMeter({
                       <span style={{ width: `${Math.min(100, reset ? 0 : (used ?? 0))}%` }} />
                     </div>
                     <small>
+                      {used !== null &&
+                        !reset &&
+                        Math.max(0, Math.round(100 - used)) + '% remaining · '}
                       {resetText(window.resetsAt, now)}
                       {!applies && ' · not counted for this model'}
                     </small>

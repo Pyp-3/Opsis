@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { readModelProfiles } from './model-profiles';
 import { accountSetting } from './account-settings';
-import { DEFAULT_BOARD_MODELS, BOARD_PROVIDERS, PROVIDER_LABELS } from '@opsis/schema';
+import { modelChoices, suggestModel } from './model-choices';
+import { useModelCatalogue } from './useModelCatalogue';
+import { BOARD_PROVIDERS, PROVIDER_LABELS } from '@opsis/schema';
 import type { FormEvent, RefObject } from 'react';
 import {
   ArrowUp,
@@ -40,7 +42,7 @@ type BoardComposerProps = {
   selected: string | null;
   settingsOpen: boolean;
   modelPreferences: ModelPreferences;
-  modelLabel: string;
+  serverExecutables: boolean;
   localTerminalExample: boolean;
   connectionError: string;
   status: { available: boolean; detail: string } | undefined;
@@ -76,7 +78,7 @@ export function BoardComposer({
   selected,
   settingsOpen,
   modelPreferences,
-  modelLabel,
+  serverExecutables,
   localTerminalExample,
   connectionError,
   status,
@@ -99,15 +101,22 @@ export function BoardComposer({
   const [task, setTask] = useState('overview');
   const profiles = readModelProfiles();
   const fallback = agent === 'demo' ? undefined : accountSetting('model-fallbacks')?.[agent];
-  const suggestion =
+  const settings = agent === 'demo' ? undefined : modelPreferences[agent];
+  const catalogue = useModelCatalogue(agent, settings, serverExecutables);
+  const reported = catalogue.report?.models ?? [];
+  const modelLabel =
     agent === 'demo'
+      ? ''
+      : (modelChoices(agent, reported).find((choice) => choice.id === settings?.model)?.label ??
+        (settings?.model || 'Choose a model'));
+  const usage =
+    catalogue.custom || settings?.connection === 'api'
       ? null
-      : task === 'branches' && (agent === 'claude' || agent === 'codex')
-        ? {
-            model: agent === 'claude' ? 'sonnet' : DEFAULT_BOARD_MODELS.codex.model,
-            effort: 'medium' as const,
-          }
-        : DEFAULT_BOARD_MODELS[agent];
+      : (limits?.entryOf(agent)?.limits ?? null);
+  const suggestion =
+    agent === 'demo' || !suggestions
+      ? null
+      : suggestModel(agent, modelPreferences[agent], task, reported, usage);
   const applySettings = (value: ModelPreferences) => {
     setModelPreferences(value);
     saveModelPreferences(value).catch(() =>
@@ -279,41 +288,45 @@ export function BoardComposer({
                   <option value="branches">Detailed branch analysis</option>
                 </select>
               </label>
-              <p>
-                Suggested: {agent} · <code>{suggestion?.model}</code> · {suggestion?.effort} effort
-              </p>
-              <p>
-                {task === 'overview'
-                  ? 'Try the economical default with low effort.'
-                  : 'Consider medium effort for checking multiple branches. This may consume more tokens; model access depends on your account.'}{' '}
-                Your choice changes only when you apply this suggestion.
-              </p>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  applySettings({
-                    ...modelPreferences,
-                    [agent]: {
-                      ...modelPreferences[agent],
-                      ...suggestion,
-                    },
-                  })
-                }
-              >
-                Apply suggested model and effort
-              </button>
+              {!suggestion ? (
+                <p>No suggestion while the reported limit applies.</p>
+              ) : (
+                <>
+                  <p>
+                    Suggested: {agent} · <code>{suggestion.model}</code> · {suggestion.effort}{' '}
+                    effort
+                  </p>
+                  <p>
+                    {reported.length
+                      ? 'Based on the models and effort levels reported by this connection. '
+                      : 'Based on built-in defaults. '}
+                    Your choice changes only when you apply this suggestion.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      applySettings({
+                        ...modelPreferences,
+                        [agent]: {
+                          ...modelPreferences[agent],
+                          ...suggestion,
+                        },
+                      })
+                    }
+                  >
+                    Apply suggested model and effort
+                  </button>
+                </>
+              )}
             </div>
           )}
           <ModelControls
             agent={agent}
             value={modelPreferences[agent]}
             disabled={busy}
-            limits={
-              modelPreferences[agent].connection !== 'api'
-                ? (limits?.entryOf(agent)?.limits ?? null)
-                : null
-            }
+            catalogue={catalogue}
+            limits={usage}
             onChange={(value) => {
               const next = { ...modelPreferences, [agent]: value };
               setModelPreferences(next);
@@ -436,6 +449,7 @@ export function BoardComposer({
         {limits &&
           isLimitProvider(agent) &&
           modelPreferences[agent].connection !== 'api' &&
+          !catalogue.custom &&
           !localTerminalExample && (
             <ProviderLimitsMeter
               key={agent}
@@ -443,7 +457,11 @@ export function BoardComposer({
               model={modelPreferences[agent].model}
               entry={limits.entryOf(agent)}
               now={limits.now}
-              onCheck={() => limits.check(agent)}
+              plan={catalogue.report?.plan ?? null}
+              onCheck={() => {
+                limits.check(agent);
+                catalogue.refresh();
+              }}
             />
           )}
         {providerTracked && provider.status && (

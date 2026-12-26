@@ -62,7 +62,6 @@ import {
 } from 'lucide-react';
 import {
   type BoardDocument,
-  BOARD_MODEL_CHOICES,
   BoardAgentsSchema,
   BoardModelSettingsSchema,
   patchBoardNode,
@@ -122,6 +121,7 @@ import '@xyflow/react/dist/style.css';
 import './workspace.css';
 
 import { useProviderUsage, type ProviderAgent } from './provider-usage';
+import { useInstance } from '../instance';
 import { isLimitProvider, useProviderLimits } from './useProviderLimits';
 
 const EXPLAIN_KEY = 'opsis:explain';
@@ -203,8 +203,13 @@ function BoardWorkspace({
   const saved = library.status;
   const [agent, setAgent] = useState<BoardAgent>(initial.snapshot.board?.agent ?? 'claude');
   const [modelPreferences, setModelPreferences] = useState(readModelPreferences);
+  const serverExecutables = useInstance()?.accountExecutablePaths === false;
   const limits = useProviderLimits(
-    isLimitProvider(agent) && modelPreferences[agent].connection !== 'api' ? agent : null,
+    isLimitProvider(agent) &&
+      modelPreferences[agent].connection !== 'api' &&
+      (serverExecutables || !modelPreferences[agent].executablePath)
+      ? agent
+      : null,
   );
   const [agents, setAgents] = useState<ReturnType<typeof BoardAgentsSchema.parse>>([]);
   const [connectionError, setConnectionError] = useState('');
@@ -635,12 +640,6 @@ function BoardWorkspace({
   const status = agents.find((entry) => entry.id === agent);
   const providerStatus = agent === 'demo' ? null : provider.statusOf(agent);
   const localTerminalExample = !!terminalExampleFor(prompt, board, attachments.length > 0);
-  const modelLabel =
-    agent === 'demo'
-      ? ''
-      : (BOARD_MODEL_CHOICES[agent].find((choice) => choice.id === modelPreferences[agent].model)
-          ?.label ??
-        (modelPreferences[agent].model || 'Choose a model'));
   const { nodes, edges } = useBoardDiagram(presentation, selected, selectedEdge, playback, process);
   const changePositions = (changes: NodeChange<DiagramNode>[]) => {
     if (busy) return;
@@ -776,7 +775,7 @@ function BoardWorkspace({
         selected={selected}
         settingsOpen={settingsOpen}
         modelPreferences={modelPreferences}
-        modelLabel={modelLabel}
+        serverExecutables={serverExecutables}
         localTerminalExample={localTerminalExample}
         connectionError={connectionError}
         status={status}

@@ -124,3 +124,120 @@ test('the limits panel fits a phone screen', async ({ page }) => {
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('model metadata needs a signed-in member and respects host checks being off', async ({
+  page,
+}) => {
+  const models = (data: object) => page.request.post('/v1/providers/models', { data });
+  const query = { provider: 'codex', connection: 'cli' };
+  expect((await models(query)).status()).toBe(401);
+  await signUp(page, 'Catalogue reader');
+  expect((await models({ ...query, executablePath: '/untrusted' })).status()).toBe(400);
+  expect((await models({ ...query, connection: 'api' })).status()).toBe(400);
+  expect(await (await models(query)).json()).toMatchObject({
+    problem: 'off',
+    models: [],
+    plan: null,
+  });
+});
+
+test('Chat uses reported models, respects quota and keeps explicit choices through refresh and reload', async ({
+  page,
+}) => {
+  let removed = false;
+  const next = { id: 'claude-new', label: 'New release', efforts: ['medium', 'high'] };
+  const full = { id: 'claude-sonnet-next', label: 'Sonnet Next', efforts: ['low', 'medium'] };
+  await page.route('**/v1/providers/models', (route) => {
+    const query = route.request().postDataJSON();
+    if (query.provider !== 'claude') return route.continue();
+    expect(query).toEqual({ provider: 'claude', connection: 'cli' });
+    return route.fulfill({
+      json: {
+        models: removed ? [full] : [full, next],
+        plan: 'Pro',
+        checkedAt: at(0),
+        partial: false,
+        problem: null,
+      },
+    });
+  });
+  await page.route('**/v1/providers/limits', (route) => {
+    const entry = claude(18);
+    return route.fulfill({
+      json: { providers: [{ ...entry, limits: { ...entry.limits, plan: null } }, codex] },
+    });
+  });
+  await signUp(page, 'Model reader');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open example: An email’s journey' }).click();
+  await page.getByRole('tab', { name: 'Chat', exact: true }).click();
+  await page.getByLabel('Agent', { exact: true }).selectOption('claude');
+  const pill = page.getByRole('button', { name: /^Claude limits:/ });
+  await pill.click();
+  const panel = page.getByRole('region', { name: 'Claude limits' });
+  await expect(panel).toContainText('Pro plan');
+  await expect(panel).toContainText('82% remaining');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Model settings:/ }).click();
+  const model = page.getByLabel('Model', { exact: true });
+  await expect(model.locator('option')).toHaveText([
+    'Sonnet Next · limit reached',
+    'New release',
+    'Custom model ID…',
+  ]);
+  await expect(page.getByLabel('Custom model ID')).toHaveValue('haiku');
+  await page.getByLabel('Show task-based suggestions').check();
+  await page.getByLabel('Task', { exact: true }).selectOption('branches');
+  await expect(page.getByText('Suggested:', { exact: false })).toContainText('claude-new');
+  const saved = page.waitForResponse('**/v1/account/settings/model-preferences');
+  await page.getByRole('button', { name: 'Apply suggested model and effort' }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(model).toHaveValue(next.id);
+  const effort = page.getByLabel('Reasoning effort');
+  await expect(effort.locator('option')).toHaveText(['Medium', 'High']);
+  await expect(effort).toHaveValue('medium');
+  removed = true;
+  await page.getByRole('button', { name: 'Refresh models' }).click();
+  await expect(page.getByLabel('Custom model ID')).toHaveValue(next.id);
+  await expect(page.getByText(/Your selection is unchanged/)).toBeVisible();
+  await expect(page.getByText(/No suggestion while/)).toBeVisible();
+  removed = false;
+  await page.goto('/settings');
+  await page.reload();
+  await expect(model).toHaveValue(next.id);
+  await expect(effort).toHaveValue('medium');
+});
+
+test('switching connections replaces token limits and keeps unavailable subscription data unknown', async ({
+  page,
+}) => {
+  await page.route('**/v1/providers/models', (route) => {
+    const query = route.request().postDataJSON();
+    if (query.provider !== 'kimi') return route.continue();
+    const api = query.connection === 'api';
+    return route.fulfill({
+      json: {
+        models: api
+          ? [{ id: 'kimi-new', label: 'Kimi New', contextTokens: 128000, outputTokens: 4000 }]
+          : [],
+        plan: null,
+        checkedAt: at(0),
+        partial: false,
+        problem: api ? null : 'unsupported',
+      },
+    });
+  });
+  await signUp(page, 'API reader');
+  await page.goto('/settings');
+  const panel = page.getByRole('region', { name: 'Agents and models' });
+  await panel.getByLabel('Agent', { exact: true }).selectOption('kimi');
+  const model = panel.getByLabel('Model', { exact: true });
+  await model.selectOption('kimi-new');
+  await expect(panel).toContainText(/128.?000 context tokens · 4.?000 output tokens/);
+  await expect(panel).toContainText('Subscription and usage limits are not reported');
+  await panel.getByRole('combobox', { name: 'Connection', exact: true }).selectOption('cli');
+  await expect(panel).toContainText('No model list for this connection');
+  await expect(panel).not.toContainText('context tokens');
+  await expect(panel.getByLabel('Custom model ID')).toHaveValue('kimi-new');
+  await expect(panel.getByLabel('Reasoning effort')).toBeDisabled();
+});

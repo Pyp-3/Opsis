@@ -1,15 +1,24 @@
 import {
-  BOARD_MODEL_CHOICES,
+  type ProviderCatalogue,
   FULL_ACCESS_AGENTS,
   limitStanding,
   type BoardModelSettings,
   type ProviderAgent,
   type ProviderLimits,
 } from '@opsis/schema';
-import { ShieldCheck, Zap } from 'lucide-react';
+import { RefreshCw, ShieldCheck, Zap } from 'lucide-react';
 import { useInstance } from '../instance';
 
-const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+import { modelChoices, modelEfforts } from './model-choices';
+import type { ModelCatalogue } from './useModelCatalogue';
+
+const DISCOVERY_MESSAGES: Record<NonNullable<ProviderCatalogue['problem']>, string> = {
+  off: 'Model checks are off on this host.',
+  login: 'Check the provider login or API key.',
+  missing: 'CLI missing or unsupported.',
+  unsupported: 'No model list for this connection.',
+  unavailable: 'Could not load provider models.',
+};
 const EFFORT_LABELS: Record<BoardModelSettings['effort'], string> = {
   low: 'Low · economical',
   medium: 'Medium',
@@ -24,6 +33,7 @@ export function ModelControls({
   disabled,
   onChange,
   limits = null,
+  catalogue,
 }: {
   agent: ProviderAgent;
   value: BoardModelSettings;
@@ -31,6 +41,7 @@ export function ModelControls({
   onChange(value: BoardModelSettings): void;
   /** The provider's reported limits on this host; marks models whose window is used up. */
   limits?: ProviderLimits | null;
+  catalogue?: ModelCatalogue;
 }) {
   // Windows every model shares are shown beside the composer; here, only a model's own.
   const limitNote = (model: string) => {
@@ -42,21 +53,46 @@ export function ModelControls({
         ? ` · ${Math.round(standing.window.usedPercent)}% used`
         : '';
   };
-  const choices = BOARD_MODEL_CHOICES[agent];
+  const report = catalogue?.report;
+  const models = report?.models ?? [];
+  const choices = modelChoices(agent, models);
+  const selected = models.find((m) => m.id === value.model);
   const isCustom = !choices.some((choice) => choice.id === value.model);
-  const noEffort =
-    (agent === 'claude' && value.model.includes('haiku')) ||
-    agent === 'grok' ||
-    agent === 'antigravity' ||
-    (agent === 'kimi' && value.connection !== 'api');
   const isAlias = agent === 'claude' && ['haiku', 'sonnet', 'opus', 'fable'].includes(value.model);
-  const efforts =
-    choices.find((choice) => choice.id === value.model)?.efforts ??
-    (agent === 'kimi' ? (['low', 'high', 'max'] as const) : EFFORTS);
-  const effort = efforts.includes(value.effort) ? value.effort : efforts[0]!;
+  const efforts = modelEfforts(agent, value, selected);
+  const noEffort = efforts.length === 0;
+  const plan = report?.plan ?? limits?.plan;
+  const hasMeter = !catalogue?.custom && (agent === 'claude' || agent === 'codex');
   const groups = [...new Set(choices.map((choice) => choice.group))];
   return (
     <div className="model-controls">
+      {catalogue && (
+        <div className="model-catalogue">
+          <span aria-live="polite">
+            {catalogue.custom
+              ? 'Custom executable. Using built-in choices.'
+              : catalogue.loading
+                ? 'Checking provider models…'
+                : models.length
+                  ? `${models.length} reported model${models.length === 1 ? '' : 's'}${report?.partial ? ' (partial list)' : ''}`
+                  : DISCOVERY_MESSAGES[report?.problem ?? 'unavailable'] +
+                    ' Using built-in choices.'}
+            {hasMeter && !catalogue.loading && (
+              <strong>{plan ? plan + ' plan' : 'Plan not reported'}</strong>
+            )}
+          </span>
+          {!catalogue.custom && report?.problem !== 'unsupported' && report?.problem !== 'off' && (
+            <button
+              type="button"
+              title="The host checks at most once per minute"
+              disabled={disabled || catalogue.loading}
+              onClick={catalogue.refresh}
+            >
+              <RefreshCw size={12} aria-hidden /> Refresh models
+            </button>
+          )}
+        </div>
+      )}
       <label>
         Model
         <select
@@ -65,11 +101,15 @@ export function ModelControls({
           disabled={disabled}
           onChange={(event) => {
             const model = event.target.value === 'custom' ? '' : event.target.value;
-            const allowed = choices.find((choice) => choice.id === model)?.efforts ?? EFFORTS;
+            const allowed = modelEfforts(
+              agent,
+              { ...value, model },
+              models.find((m) => m.id === model),
+            );
             onChange({
               ...value,
               model,
-              effort: allowed.includes(value.effort) ? value.effort : allowed[0]!,
+              effort: allowed.includes(value.effort) ? value.effort : (allowed[0] ?? 'low'),
             });
           }}
         >
@@ -105,7 +145,7 @@ export function ModelControls({
         Effort
         <select
           aria-label="Reasoning effort"
-          value={noEffort ? 'unsupported' : effort}
+          value={noEffort ? 'unsupported' : value.effort}
           disabled={disabled || noEffort}
           onChange={(event) =>
             onChange({ ...value, effort: event.target.value as BoardModelSettings['effort'] })
@@ -113,17 +153,41 @@ export function ModelControls({
         >
           {noEffort ? (
             <option value="unsupported">
-              {agent === 'claude' ? 'Not supported by Haiku' : 'Built-in reasoning'}
+              {agent === 'claude' && value.model.includes('haiku')
+                ? 'Not supported by Haiku'
+                : 'Built-in reasoning'}
             </option>
           ) : (
-            efforts.map((level) => (
-              <option key={level} value={level}>
-                {EFFORT_LABELS[level]}
-              </option>
-            ))
+            <>
+              {!efforts.includes(value.effort) && (
+                <option disabled value={value.effort}>
+                  {value.effort} (not listed)
+                </option>
+              )}
+              {efforts.map((level) => (
+                <option key={level} value={level}>
+                  {EFFORT_LABELS[level]}
+                </option>
+              ))}
+            </>
           )}
         </select>
       </label>
+      {isCustom && !!value.model && models.length > 0 && (
+        <p className="model-usage-note">
+          This ID is missing from the provider’s list. Your selection is unchanged.
+        </p>
+      )}
+      {(selected?.contextTokens || selected?.outputTokens) && (
+        <span className="model-usage-note">
+          {[
+            selected.contextTokens && selected.contextTokens.toLocaleString() + ' context tokens',
+            selected.outputTokens && selected.outputTokens.toLocaleString() + ' output tokens',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      )}
       {((!value.model.includes('haiku') && !value.model.includes('luna')) ||
         ['high', 'xhigh', 'max'].includes(value.effort)) && (
         <p className="model-cost-warning">
@@ -146,7 +210,11 @@ export function ModelControls({
           : 'Higher effort can use more tokens. '}
         No automatic model upgrades.
       </span>
-      <span className="model-usage-note">Model access depends on your agent account.</span>
+      <span className="model-usage-note">
+        {hasMeter
+          ? 'Model access depends on your agent account.'
+          : 'Subscription and usage limits are not reported for this connection.'}
+      </span>
       {FULL_ACCESS_AGENTS.includes(agent) && value.connection !== 'api' && (
         <AgentAccessControls value={value} disabled={disabled} onChange={onChange} />
       )}

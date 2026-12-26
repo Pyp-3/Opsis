@@ -9,6 +9,7 @@ import {
   modelSettingsProblem,
   type BoardModelSettings,
 } from '@opsis/schema';
+import { useModelCatalogue } from './useModelCatalogue';
 import { ModelControls } from './ModelControls';
 import { type ModelPreferences, saveModelPreferences } from './model-settings';
 import { readModelProfiles, writeModelProfiles, type ModelProfile } from './model-profiles';
@@ -56,6 +57,7 @@ export function ModelSettingsPanel({
     }
   }
   const value = preferences[agent];
+  const catalogue = useModelCatalogue(agent, value, serverExecutables);
   function set(next: BoardModelSettings) {
     onChange({ ...preferences, [agent]: next });
     setNotice('');
@@ -151,7 +153,13 @@ export function ModelSettingsPanel({
             ? 'This server runs the agent CLIs its operator installed and signed in to. Paths saved for your account are not used here.'
             : 'Absolute path on the machine running Opsis. Leave blank to use PATH or the host’s configured override. No shell arguments.'}
         </small>
-        <ModelControls agent={agent} value={value} disabled={checking} onChange={set} />
+        <ModelControls
+          catalogue={catalogue}
+          agent={agent}
+          value={value}
+          disabled={checking}
+          onChange={set}
+        />
         {value.connection !== 'api' && ['kimi', 'grok', 'antigravity'].includes(agent) && (
           <p>
             Use a model ID from your installed CLI’s catalogue. Kimi 1.52 requires no installed
