@@ -56,6 +56,12 @@ export const ModelEditsSchema = z
   .strict();
 export type ModelEdits = z.infer<typeof ModelEditsSchema>;
 
+/** Boolean operands shape a result but have no independent presence on the canvas. */
+export function visibleModelParts(parts: ModelPart[]) {
+  const tools = new Set(parts.map((part) => part.operation?.tool));
+  return parts.filter((part) => !tools.has(part.id));
+}
+
 export function simulationDuration(parts: ModelPart[]) {
   return Math.max(
     0,
@@ -73,8 +79,7 @@ export const ModelProposalSchema = z
   .superRefine(({ scene, actions }, ctx) => {
     if (!actions) return;
     const issue = (message: string) => ctx.addIssue({ code: 'custom', message });
-    const tools = new Set(scene.parts.map((p) => p.operation?.tool));
-    const solids = scene.parts.filter((p) => !tools.has(p.id));
+    const solids = visibleModelParts(scene.parts);
     if (!solids.length) issue('Choose a nonempty model for local actions.');
     if (actions.explode !== undefined && solids.length < 2)
       issue('Explode requires two visible solids.');

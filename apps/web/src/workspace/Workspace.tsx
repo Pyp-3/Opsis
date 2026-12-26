@@ -80,6 +80,7 @@ import {
   chatFocusFor,
   chatPriority,
   terminalExampleFor,
+  visibleDrawings,
 } from '@opsis/schema';
 import { useProcessEngine } from './useProcessEngine';
 import { useIllustrator } from './useIllustrator';
@@ -115,7 +116,9 @@ const SettingsPage = lazy(() =>
 );
 import { navigate, usePath } from '../router';
 import type { Beat } from '@opsis/schema';
-import { revealed } from './playback';
+import { followCanvasStep } from './playback';
+import { canPlay } from '@opsis/schema';
+import { PageModel } from './CanvasModel';
 import { AppSidebar, applySavedRailWidth, CLOSE_RAIL, type SidebarMode } from './AppSidebar';
 import { RoutedConnection } from './RoutedConnection';
 import '@xyflow/react/dist/style.css';
@@ -169,6 +172,7 @@ function BoardWorkspace({
   const process = useProcessEngine(board);
   const [arranging, setArranging] = useState(false);
   const [chatSending, setChatSending] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
   const [playerOpen, setPlayerOpen] = useState(false);
   const illustrator = useIllustrator(boardRef, setBoard, usageBoardRef);
   const favorites = useBoardFavorites();
@@ -360,9 +364,11 @@ function BoardWorkspace({
     mode: 'auto' | 'open' | 'closed';
   }>({ boardId: library.activeId, mode: 'auto' });
   const headingMode = headingState.boardId === library.activeId ? headingState.mode : 'auto';
-  const headingOpen = headingMode !== 'closed';
+  const modelOnly =
+    !!board?.model3d?.parts.length && !board.nodes.length && !board.drawings?.length;
+  const headingOpen = headingMode === 'open' || (headingMode === 'auto' && !modelOnly);
   const retractHeading = useCallback(() => {
-    if (headingMode === 'auto' && boardRef.current?.nodes.length)
+    if (headingMode === 'auto' && boardRef.current && hasContent(boardRef.current))
       setHeadingState({ boardId: library.activeId, mode: 'closed' });
   }, [headingMode, boardRef, library.activeId]);
   const { canvas: lookCanvas, icon: lookIcon } = lookOf(board);
@@ -595,28 +601,12 @@ function BoardWorkspace({
   const followBeat = useCallback(
     (beats: Beat[], index: number) => {
       const beat = beats[index]!;
-      // The opening overview shows the whole board; later steps reveal it progressively.
-      setPlayback(
-        beat.nodeId
-          ? { ...revealed(beats, index), nodeId: beat.nodeId, edgeId: beat.edgeId }
-          : null,
-      );
+      setPlayback(followCanvasStep(flow, boardRef.current, beats, index));
       // An open concept panel follows the film, without opening one for every step.
       if (beat.nodeId) {
         setSelected((current) => (current ? beat.nodeId! : null));
         setShowIcons(false);
       }
-      const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const point = beat.nodeId ? boardRef.current?.positions[beat.nodeId] : null;
-      if (!point) {
-        void flow.fitView({ padding: 0.22, duration: still ? 0 : 500, maxZoom: 1.1 });
-        return;
-      }
-      // Keep the current step above the player bar that covers the bottom of the canvas.
-      void flow.setCenter(point.x + NODE_WIDTH / 2, point.y + 130, {
-        zoom: Math.max(0.85, flow.getZoom()),
-        duration: still ? 0 : 650,
-      });
     },
     [flow, boardRef],
   );
@@ -1097,11 +1087,16 @@ function BoardWorkspace({
                   lineWidth={1}
                 />
                 <DrawingLayer
+                  playback={playback}
                   drawing={drawing}
                   provisional={generation.busy ? generation.activity.drawings : undefined}
                 />
                 {presentation && <GroupBoundaries board={presentation} />}
               </ReactFlow>
+              <div ref={stage} className="playback-stage" />
+              {board && canvasVisible && !playerOpen && !drawing.active && !generation.busy && (
+                <PageModel key={library.activeId + pageId} board={board} />
+              )}
               <DrawingControls drawing={drawing} />
               {board && (
                 <div className={`canvas-heading ${headingOpen ? 'is-open' : 'is-collapsed'}`}>
@@ -1135,7 +1130,7 @@ function BoardWorkspace({
                     </div>
                   </div>
                   {/* In the heading's flow, so it always sits below the text rather than over it. */}
-                  {!playerOpen && board.nodes.length > 0 && (
+                  {!playerOpen && canPlay(board) && (
                     <button
                       className="play-process"
                       disabled={working}
@@ -1193,7 +1188,11 @@ function BoardWorkspace({
               )}
               <span className="canvas-coordinate">
                 OPSIS / VISUAL FIELD{' '}
-                {board ? `— ${String(board.nodes.length).padStart(2, '0')} CONCEPTS` : '— 01'}
+                {board?.nodes.length
+                  ? `— ${String(board.nodes.length).padStart(2, '0')} CONCEPTS`
+                  : board?.drawings?.length
+                    ? `— ${visibleDrawings(board).length} MARKS`
+                    : '— 01'}
               </span>
               <div className={`composer-wrap ${composerOpen ? '' : 'is-minimized'}`}>
                 {library.error && (
@@ -1270,14 +1269,15 @@ function BoardWorkspace({
                 {board && playerOpen ? (
                   <Suspense fallback={<p role="status">Loading player…</p>}>
                     <ProcessPlayer
+                      stage={stage}
                       key={library.activeId}
                       board={board}
-                      disabled={working}
+                      disabled={working || !canvasVisible}
                       process={process}
                       onBeat={followBeat}
                       onClose={closePlayer}
                       // Drawings change the board, so they are for the owner only.
-                      {...(readOnly
+                      {...(readOnly || !board.nodes.length
                         ? {}
                         : {
                             illustration: {

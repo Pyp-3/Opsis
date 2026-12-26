@@ -1,4 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useRef,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Background,
   ConnectionMode,
@@ -17,9 +26,11 @@ import { useProcessEngine } from './useProcessEngine';
 import { useCanvasDrawing } from './CanvasDrawing';
 import { DrawingLayer } from './CanvasDrawingLayer';
 import { applyLook, lookOf } from './canvas-theme';
-import { NODE_WIDTH } from './model';
+
 import type { Beat } from '@opsis/schema';
-import { revealed } from './playback';
+import { followCanvasStep } from './playback';
+import { canPlay, playbackTimeline } from '@opsis/schema';
+import { PageModel } from './CanvasModel';
 import { setNarrationSource } from './narrator';
 import '@xyflow/react/dist/style.css';
 import './workspace.css';
@@ -88,7 +99,7 @@ export function PublicCanvas({
         <Background />
         {/* Top right, clear of the page bar and the player along the bottom. */}
         <Controls showInteractive={false} position="top-right" />
-        <DrawingLayer drawing={drawing} />
+        <DrawingLayer playback={playback} drawing={drawing} />
       </ReactFlow>
       {children}
     </section>
@@ -126,32 +137,22 @@ function ReadOnlyPage({
   label,
   className,
 }: Parameters<typeof ReadOnlyBoard>[0]) {
-  const board = boardPage(whole, pageId);
+  const board = useMemo(() => boardPage(whole, pageId), [whole, pageId]);
   const flow = useReactFlow();
+  const stage = useRef<HTMLDivElement>(null);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [playback, setPlayback] = useState<PlaybackFocus | null>(null);
   const process = useProcessEngine(board);
-  const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  // As on the editable canvas: each step of the film is brought into view.
+  useEffect(() => {
+    if (board.nodes.length || !board.drawings?.length) return;
+    const frame = requestAnimationFrame(() =>
+      followCanvasStep(flow, board, playbackTimeline(board), 0),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [flow, board]);
   const followBeat = useCallback(
-    (beats: Beat[], index: number) => {
-      const beat = beats[index]!;
-      setPlayback(
-        beat.nodeId
-          ? { ...revealed(beats, index), nodeId: beat.nodeId, edgeId: beat.edgeId }
-          : null,
-      );
-      const point = beat.nodeId ? board.positions[beat.nodeId] : null;
-      if (!point) {
-        void flow.fitView({ padding: 0.22, duration: still() ? 0 : 500, maxZoom: 1.1 });
-        return;
-      }
-      void flow.setCenter(point.x + NODE_WIDTH / 2, point.y + 130, {
-        zoom: Math.max(0.85, flow.getZoom()),
-        duration: still() ? 0 : 650,
-      });
-    },
-    [flow, board.positions],
+    (beats: Beat[], index: number) => setPlayback(followCanvasStep(flow, board, beats, index)),
+    [flow, board],
   );
   const close = useCallback(() => {
     setPlayerOpen(false);
@@ -170,7 +171,9 @@ function ReadOnlyPage({
       {...(label ? { label } : {})}
       className={`read-only-board ${className ?? ''}`}
     >
-      {!playerOpen && board.nodes.length > 0 && (
+      <div ref={stage} className="playback-stage" />
+      {!playerOpen && <PageModel board={board} />}
+      {!playerOpen && canPlay(board) && (
         <button
           type="button"
           className="play-process read-only-play"
@@ -193,6 +196,7 @@ function ReadOnlyPage({
         <div className="composer-wrap">
           <Suspense fallback={<p role="status">Loading player…</p>}>
             <ProcessPlayer
+              stage={stage}
               board={board}
               disabled={false}
               process={process}

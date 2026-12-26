@@ -311,3 +311,46 @@
     width: 100%;
   }
 }
+.canvas-model {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+.canvas-model .model-views {
+  top: 132px;
+  left: auto;
+  flex-direction: column;
+  align-items: stretch;
+}
+.canvas-model .model-hint {
+  bottom: 76px;
+}
+.playback-stage .canvas-model {
+  background: #142639;
+  padding-bottom: min(26cqh, 160px);
+}
+.playback-stage .model-hint {
+  display: none;
+}
+@container (max-width: 600px) {
+  .canvas-model .model-views {
+    top: 112px;
+  }
+  .canvas-model .model-hint {
+    display: none;
+  }
+}
+.playback-stage .canvas-model .model-views {
+  top: 12px;
+}
+.motion-readout {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  max-width: 65%;
+  color: #fff;
+  font: 13px var(--font-mono);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #142639cc;
+}

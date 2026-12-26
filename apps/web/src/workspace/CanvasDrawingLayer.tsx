@@ -1,3 +1,4 @@
+import type { PlaybackFocus } from './useBoardDiagram';
 import { useMemo } from 'react';
 import { useViewport, ViewportPortal } from '@xyflow/react';
 import {
@@ -33,6 +34,7 @@ import { lookOf, paletteOf } from './canvas-theme';
 export function DrawingLayer({
   drawing,
   provisional,
+  playback,
 }: {
   drawing: {
     board: BoardDocument | null;
@@ -47,6 +49,7 @@ export function DrawingLayer({
    * An agent's sketch drawings as they stream in, painted faintly above the board until the
    * answer is validated and reviewed. Ones attached to a concept not yet on the canvas wait.
    */
+  playback?: PlaybackFocus | null;
   provisional?: readonly AgentDrawing[] | undefined;
 }) {
   const { x, y, zoom } = useViewport();
@@ -84,13 +87,26 @@ export function DrawingLayer({
         )
       : null;
   const rotationHandle = rotation ? (drawing.rotationHandle ?? rotation.at) : null;
+  const emphasis = (id: string) =>
+    !playback
+      ? undefined
+      : playback.current.has(id)
+        ? 'current'
+        : playback.drawings.has(id)
+          ? 'past'
+          : 'future';
   const area = marquee ? boxBetween(marquee.from, marquee.to) : null;
   return (
     <>
       <svg className="drawing-layer" aria-hidden="true">
         <g transform={`translate(${x} ${y}) scale(${zoom})`}>
           {drawings.map((item) => (
-            <g key={item.id} data-drawing={item.id} data-shape={item.shape}>
+            <g
+              key={item.id}
+              data-drawing={item.id}
+              data-shape={item.shape}
+              data-playback={emphasis(item.id)}
+            >
               <DrawingShape drawing={item} halo={halo} part="shape" scale={scale} />
             </g>
           ))}
@@ -108,7 +124,12 @@ export function DrawingLayer({
       <ViewportPortal>
         <svg className="drawing-labels" aria-hidden="true">
           {drawings.map((item) => (
-            <g key={item.id} data-drawing-label={item.id} data-shape={item.shape}>
+            <g
+              key={item.id}
+              data-drawing-label={item.id}
+              data-shape={item.shape}
+              data-playback={emphasis(item.id)}
+            >
               <DrawingShape drawing={item} halo={halo} part="label" scale={scale} />
             </g>
           ))}

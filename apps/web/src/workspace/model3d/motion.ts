@@ -1,5 +1,5 @@
 import type { ModelPart, Vector3 } from '@opsis/schema';
-import { add, bounds, mapFaces, rotate, subtract, type Solid } from './geometry';
+import { add, bounds, mapFaces, radians, rotate, subtract, type Solid } from './geometry';
 
 export type Joint = NonNullable<ModelPart['joint']>;
 
@@ -40,8 +40,46 @@ export function pose(solids: Solid[], seconds: number): Solid[] {
   });
 }
 
+/** The displayed hinge sweeps only part of a circle. In the plane of rotation,
+ * extrema occur at the two ends or a multiple of a quarter turn in between. */
+function hingeSweep(solid: Solid, pivot: Vector3, axis: 0 | 1 | 2, travel: number): Solid {
+  const [u, v] = (
+    [
+      [1, 2],
+      [2, 0],
+      [0, 1],
+    ] as const
+  )[axis];
+  const low: Vector3 = [Infinity, Infinity, Infinity],
+    high: Vector3 = [-Infinity, -Infinity, -Infinity];
+  const span = radians(travel);
+  const quarter = Math.PI / 2;
+  for (const face of solid.faces)
+    for (const point of face) {
+      const offset = subtract(point, pivot);
+      const radius = Math.hypot(offset[u], offset[v]);
+      const start = Math.atan2(offset[v], offset[u]);
+      const from = start + Math.min(0, span),
+        to = start + Math.max(0, span);
+      const include = (angle: number) => {
+        const x = pivot[u] + radius * Math.cos(angle),
+          y = pivot[v] + radius * Math.sin(angle);
+        low[u] = Math.min(low[u], x);
+        low[v] = Math.min(low[v], y);
+        high[u] = Math.max(high[u], x);
+        high[v] = Math.max(high[v], y);
+      };
+      include(from);
+      include(to);
+      for (let k = Math.ceil(from / quarter); k * quarter <= to; k++) include(k * quarter);
+      low[axis] = Math.min(low[axis], point[axis]);
+      high[axis] = Math.max(high[axis], point[axis]);
+    }
+  return { part: solid.part, faces: [[low, high, low]] };
+}
+
 /** Frame the entire stroke so the camera never follows the moving part. */
-export function motionBounds(solids: Solid[]) {
+export function motionBounds(solids: Solid[], framing: 'orbit' | 'sweep' = 'orbit') {
   const envelope = solids.map(({ part, faces }): Solid => {
     const j = part.joint;
     if (!j || !faces.length) return { part, faces };
@@ -51,7 +89,9 @@ export function motionBounds(solids: Solid[]) {
       return { part, faces: [...faces, ...mapFaces(faces, (v) => add(v, shift))] };
     }
     const pivot = add(part.position, j.pivot);
-    const i = 'XYZ'.indexOf(j.axis);
+    const i = ({ X: 0, Y: 1, Z: 2 } as const)[j.axis];
+    if (framing === 'sweep' && j.kind === 'hinge' && Math.abs(j.travel) < 360)
+      return hingeSweep({ part, faces }, pivot, i, j.travel);
     let r = 0;
     for (const face of faces)
       for (const v of face) {

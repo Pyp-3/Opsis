@@ -149,3 +149,26 @@ it('simulates reversible strokes, eccentric rotation and spring settling on a fi
   expect(displacement(spring, 1).position).toBeGreaterThan(90);
   expect(displacement(spring, 10).position).toBeCloseTo(90, 0);
 });
+
+it('fits playback to a partial hinge sweep and contains every sampled pose', () => {
+  for (const axis of ['X', 'Y', 'Z'] as const)
+    for (const travel of [-90, 90]) {
+      const joint: Joint = {
+        kind: 'hinge',
+        axis,
+        travel,
+        period: 2,
+        pivot: axis === 'X' ? [0, -30, 0] : [-80, 0, 0],
+      };
+      const solids = buildSolids([{ ...box, joint, position: [0, 0, 0], size: [160, 60, 10] }]);
+      const frame = motionBounds(solids, 'sweep');
+      expect(Math.hypot(...frame.size)).toBeLessThan(Math.hypot(...motionBounds(solids).size));
+      for (let i = 0; i <= 20; i++) {
+        const sample = bounds(pose(solids, i / 20));
+        for (const a of [0, 1, 2] as const)
+          expect(
+            Math.abs(sample.center[a] - frame.center[a]) + sample.size[a] / 2,
+          ).toBeLessThanOrEqual(frame.size[a] / 2 + 1e-6);
+      }
+    }
+});

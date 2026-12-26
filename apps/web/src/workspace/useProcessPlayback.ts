@@ -95,6 +95,43 @@ export function useProcessPlayback(
         : 'off';
   const beat = beats[index]!;
   const last = index >= beats.length - 1;
+  const [sample, setSample] = useState<{ beat: Beat; time: number } | null>(null);
+  const seconds = sample?.beat === beat ? sample.time : (beat.scene?.from ?? 0);
+  const clock = useRef({ beat, seconds });
+  // One clock owns both the pose and the playhead. Resume at the same sample
+  // after a pause or speed change, but start at the selected pose after a seek.
+  useEffect(() => {
+    if (clock.current.beat !== beat) {
+      clock.current = { beat, seconds: beat.scene?.from ?? 0 };
+      setSample(null);
+    }
+    const end = beat.scene?.to;
+    if (!playing || disabled || !end) return;
+    const start = performance.now();
+    const offset = clock.current.seconds;
+    let frame: number;
+    const tick = (now: number) => {
+      const time = Math.min(end, offset + (Math.max(0, now - start) * speed) / 1000);
+      if (time >= end) {
+        setPosition(index + 1);
+        return;
+      }
+      if (time - clock.current.seconds >= speed / 30) {
+        clock.current.seconds = time;
+        setSample({ beat, time });
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    const hide = () => {
+      if (document.hidden) setPlaying(false);
+    };
+    document.addEventListener('visibilitychange', hide);
+    frame = requestAnimationFrame(tick);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      cancelAnimationFrame(frame);
+    };
+  }, [beat, index, playing, disabled, speed]);
 
   const onBeatRef = useRef(onBeat);
   useEffect(() => {
@@ -113,7 +150,7 @@ export function useProcessPlayback(
   }, [engine, naturalVoice, beats, index]);
 
   useEffect(() => {
-    if (!playing || disabled) return;
+    if (!playing || disabled || beat.scene?.to) return;
     let finished = false;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const advance = (delay: number) =>
@@ -193,7 +230,7 @@ export function useProcessPlayback(
       setPreparing(false);
       if (engine === 'system') synth?.cancel();
     };
-  }, [playing, disabled, index, beats, beat.narration, engine, naturalVoice, synth, voice, speed]);
+  }, [playing, disabled, index, beats, beat, engine, naturalVoice, synth, voice, speed]);
 
   useEffect(() => () => synth?.cancel(), [synth]);
 
@@ -241,6 +278,7 @@ export function useProcessPlayback(
 
   return {
     beats,
+    seconds,
     index,
     playing,
     speed,

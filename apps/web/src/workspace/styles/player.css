@@ -875,3 +875,28 @@
     stroke-dasharray: none;
   }
 }
+
+.drawing-layer [data-drawing],
+.drawing-labels [data-drawing-label] {
+  transition: opacity 300ms ease;
+}
+.blueprint [data-playback='future'] {
+  opacity: 0.16;
+}
+.blueprint [data-playback='past'] {
+  opacity: 0.65;
+}
+.blueprint [data-playback='current'] {
+  filter: drop-shadow(0 0 4px var(--bp-icon));
+}
+.canvas-model-switch {
+  position: absolute;
+  z-index: 5;
+  top: 86px;
+  right: 22px;
+  padding: 7px 12px;
+  color: var(--bp-ink);
+  background: var(--bp-panel);
+  border: 1px solid var(--bp-line);
+  border-radius: 16px;
+}

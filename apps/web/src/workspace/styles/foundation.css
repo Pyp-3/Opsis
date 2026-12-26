@@ -707,3 +707,20 @@ body.is-resizing-rail {
 .update-notice-actions .update-notice-primary:hover:not(:disabled) {
   background: var(--accent-hover);
 }
+.rail-parts {
+  padding: 0;
+  margin: 8px 0;
+  list-style: none;
+}
+.rail-parts li {
+  display: grid;
+  gap: 3px;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.rail-parts small {
+  color: var(--ink-3);
+  font-size: 12px;
+}

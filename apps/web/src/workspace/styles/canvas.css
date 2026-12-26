@@ -187,7 +187,8 @@
 .canvas-tools.is-collapsed {
   padding: 2px;
 }
-.canvas-tools > span {
+.canvas-tools > span,
+.diagram-tools > span {
   width: 1px;
   height: 20px;
   margin: 0 4px;
@@ -832,4 +833,14 @@
   .board-pages-title {
     max-width: 12ch;
   }
+}
+.diagram-tools {
+  display: contents;
+}
+.blueprint:has(.canvas-model) :is(.diagram-tools, .react-flow, .canvas-coordinate) {
+  visibility: hidden;
+}
+.blueprint:has(.canvas-model) .diagram-tools,
+.blueprint:has(.playback-stage .canvas-model) .canvas-tools {
+  display: none;
 }

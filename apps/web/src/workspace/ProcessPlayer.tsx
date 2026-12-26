@@ -1,3 +1,6 @@
+import type { RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { CanvasModel } from './CanvasModel';
 import { useProcessPlayback, SPEEDS, rememberVoice } from './useProcessPlayback';
 import {
   Brush,
@@ -40,6 +43,7 @@ export function ProcessPlayer({
   board,
   disabled,
   onBeat,
+  stage,
   onClose,
   illustration,
   process,
@@ -48,11 +52,13 @@ export function ProcessPlayer({
   disabled: boolean;
   onBeat: (beats: Beat[], index: number) => void;
   onClose: () => void;
+  stage?: RefObject<HTMLDivElement | null>;
   illustration?: IllustrationControl;
   process?: ProcessState;
 }) {
   const {
     beats,
+    seconds,
     index,
     playing,
     speed,
@@ -76,20 +82,39 @@ export function ProcessPlayer({
     toggle,
   } = useProcessPlayback(board, disabled, onBeat);
   const sample = process?.results.get(
-    beat.nodeId ?? board.nodes.find((node) => node.process?.op === 'source')?.id ?? '',
+    beat.nodeId ??
+      (index === 0 ? board.nodes.find((node) => node.process?.op === 'source')?.id : '') ??
+      '',
   );
   const sampleNode = sample && board.nodes.find((node) => node.id === sample.id);
   const failure = beat.nodeId ? process?.failures.get(beat.nodeId) : undefined;
 
-  const ratio = index / Math.max(1, beats.length - 1);
+  const start = beat.scene?.from ?? 0;
+  const fraction = beat.scene?.to ? (seconds - start) / (beat.scene.to - start) : 0;
+  const ratio = (index + fraction) / Math.max(1, beats.length - 1);
   const voiceOptions =
     (naturalSupported && natural.status !== 'failed' ? NATURAL_VOICES.length : 0) + british.length;
   return (
     <section className="process-player" aria-label="Process player">
+      {beat.scene &&
+        board.model3d &&
+        stage?.current &&
+        createPortal(
+          <CanvasModel
+            scene={board.model3d}
+            seconds={seconds}
+            partId={beat.scene.partId ?? null}
+          />,
+          stage.current,
+        )}
       <p className="player-caption" aria-live={playing ? 'off' : 'polite'}>
         <span className="player-caption-body" key={beat.id}>
           <strong>{beat.title}</strong>
-          <span>{beat.narration}</span>
+          <span>
+            {beat.scene?.from !== undefined
+              ? `${seconds.toFixed(2)} s ${beat.narration}`
+              : beat.narration}
+          </span>
         </span>
       </p>
       {sample && (

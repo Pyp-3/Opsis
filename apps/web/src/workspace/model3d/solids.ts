@@ -1,4 +1,4 @@
-import { resolvedSize, type ModelPart, type Vector3 } from '@opsis/schema';
+import { visibleModelParts, resolvedSize, type ModelPart, type Vector3 } from '@opsis/schema';
 import {
   add,
   dot,
@@ -81,25 +81,22 @@ function clip(faces: Triangle[], boundary: Plane[], mode: 'outside' | 'inside' |
 }
 
 export function buildSolids(parts: ModelPart[]): Solid[] {
-  const tools = new Set(parts.map((p) => p.operation?.tool));
   const geometry = new Map(
     parts.map((p) => [p.id, primitive({ ...p, size: resolvedSize(p, parts) })]),
   );
-  return parts
-    .filter((p) => !tools.has(p.id))
-    .map((part) => {
-      const base = geometry.get(part.id)!;
-      if (!part.operation) return { part, faces: base };
-      const tool = geometry.get(part.operation.tool)!;
-      const cut = part.operation.kind === 'subtract';
-      return {
-        part,
-        faces: [
-          ...clip(base, planes(tool), cut ? 'outside' : 'inside'),
-          ...clip(tool, planes(base), cut ? 'wall' : 'cap'),
-        ],
-      };
-    });
+  return visibleModelParts(parts).map((part) => {
+    const base = geometry.get(part.id)!;
+    if (!part.operation) return { part, faces: base };
+    const tool = geometry.get(part.operation.tool)!;
+    const cut = part.operation.kind === 'subtract';
+    return {
+      part,
+      faces: [
+        ...clip(base, planes(tool), cut ? 'outside' : 'inside'),
+        ...clip(tool, planes(base), cut ? 'wall' : 'cap'),
+      ],
+    };
+  });
 }
 
 /** Cuts can leave a long edge opposite two shorter ones. Weld repeated points,

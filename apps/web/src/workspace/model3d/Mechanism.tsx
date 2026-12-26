@@ -126,7 +126,7 @@ export function Mechanism({
   const moving = movers.find((s) => s.part.id === selected) ?? movers[0];
   const duration = simulationDuration(movers.map((s) => s.part));
   const t = duration ? Math.min(seconds, duration) : 0;
-  const frame = useMemo(() => motionBounds(solids), [solids]);
+  const frame = useMemo(() => motionBounds(solids, 'sweep'), [solids]);
   const display = useMemo(() => pose(solids, t), [solids, t]);
   useEffect(() => {
     if (!playing || !duration) return;

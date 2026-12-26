@@ -8,6 +8,8 @@ import { edgePorts, connectionStyle } from './connections';
 import { routeBoard } from './routing';
 
 export type PlaybackFocus = {
+  drawings: Set<string>;
+  current: Set<string>;
   nodes: Set<string>;
   edges: Set<string>;
   nodeId: string | null;

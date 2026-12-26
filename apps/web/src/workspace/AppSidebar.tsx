@@ -19,7 +19,7 @@ import {
   SquareDashedMousePointer,
   TextSearch,
 } from 'lucide-react';
-import type { BoardDocument } from '@opsis/schema';
+import { visibleModelParts, visibleDrawings, type BoardDocument } from '@opsis/schema';
 import type { User } from '../auth/session';
 import type { useBoardLibrary } from './useBoardLibrary';
 import { NodeIcon } from './NodeIcon';
@@ -301,6 +301,9 @@ function CanvasRail({
   const [search, setSearch] = useState({ boardId: library.activeId, query: '' });
   const nodeSearch =
     search.boardId === library.activeId && (board?.nodes.length ?? 0) > 5 ? search.query : '';
+  const parts = visibleModelParts(board?.model3d?.parts ?? []);
+  const marks = board ? visibleDrawings(board) : [];
+  const standalone = !board?.nodes.length && !!(marks.length || parts.length);
   const visibleNodes =
     board?.nodes.filter((node) => node.label.toLowerCase().includes(nodeSearch.toLowerCase())) ??
     [];
@@ -346,7 +349,7 @@ function CanvasRail({
             </NavLink>
           )}
         </nav>
-        {board && !readOnly && mode === 'canvas' && (
+        {board && !standalone && !readOnly && mode === 'canvas' && (
           <div className="rail-modes" role="group" aria-label="What a click on an icon does">
             <button
               type="button"
@@ -372,7 +375,32 @@ function CanvasRail({
           </div>
         )}
       </section>
-      {board && mode === 'canvas' && (
+      {mode === 'canvas' && parts.length > 0 && (
+        <details open className="rail-section">
+          <summary className="rail-section-title">
+            3D parts <span>{parts.length}</span>
+          </summary>
+          <ul className="rail-parts">
+            {parts.map((part) => (
+              <li key={part.id}>
+                <strong>{part.name}</strong>
+                <small>
+                  {[part.material, part.shape, part.joint?.kind].filter(Boolean).join(' · ')}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {standalone && mode === 'canvas' && marks.length > 0 && (
+        <section className="rail-section">
+          <h2 className="rail-section-title">
+            Drawing marks <span>{marks.length}</span>
+          </h2>
+          <p className="rail-empty">Play the process to follow the drawing one group at a time.</p>
+        </section>
+      )}
+      {board && !standalone && mode === 'canvas' && (
         <details open className="rail-section rail-concepts">
           <summary className="rail-section-title">
             Concepts <span>{board.nodes.length}</span>

@@ -1,13 +1,18 @@
-import type { Beat } from '@opsis/schema';
+import { getViewportForBounds, type useReactFlow } from '@xyflow/react';
+import { canvasContentBounds } from './canvas-footprints';
+import { NODE_WIDTH, NODE_HEIGHT } from './geometry';
+import type { Beat, BoardDocument } from '@opsis/schema';
 
 export function revealed(beats: Beat[], index: number) {
+  const drawings = new Set<string>();
   const nodes = new Set<string>(),
     edges = new Set<string>();
   for (const beat of beats.slice(0, index + 1)) {
+    for (const id of beat.drawingIds ?? []) drawings.add(id);
     if (beat.nodeId) nodes.add(beat.nodeId);
     if (beat.edgeId) edges.add(beat.edgeId);
   }
-  return { nodes, edges };
+  return { nodes, edges, drawings };
 }
 
 /**
@@ -34,4 +39,53 @@ export function britishVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoi
     (/google|microsoft|siri|daniel|serena|kate|libby|ryan|sonia/i.test(voice.name) ? 2 : 0) +
     (voice.localService ? 0 : 1);
   return british.sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name))[0] ?? null;
+}
+
+/** Both the editable and shared canvases follow the same camera and highlights. */
+export function followCanvasStep(
+  flow: ReturnType<typeof useReactFlow>,
+  board: BoardDocument | null,
+  beats: Beat[],
+  index: number,
+) {
+  const beat = beats[index]!;
+  const current = new Set(beat.drawingIds);
+  const focus = index
+    ? { ...revealed(beats, index), current, nodeId: beat.nodeId, edgeId: beat.edgeId }
+    : null;
+  if (!board || beat.scene) return focus;
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const point = beat.nodeId ? board.positions[beat.nodeId] : undefined;
+  if (current.size || (!index && board.drawings?.length)) {
+    const drawings = board.drawings?.filter((d) => !index || current.has(d.id)) ?? [];
+    const nodes = (point ? [point] : index ? [] : Object.values(board.positions)).map((p) => ({
+      ...p,
+      width: NODE_WIDTH,
+      height: NODE_HEIGHT,
+    }));
+    const bounds = canvasContentBounds({ ...board, drawings }, nodes);
+    if (bounds) {
+      const canvas = document.querySelector('.blueprint');
+      const height = canvas?.clientHeight || 700;
+      const player = canvas?.querySelector<HTMLElement>('.process-player');
+      const bottom = Math.min(height * 0.45, (player?.offsetHeight ?? 120) + 54);
+      const viewport = getViewportForBounds(
+        { ...bounds, width: Math.max(1, bounds.width), height: Math.max(1, bounds.height) },
+        canvas?.clientWidth || 900,
+        height,
+        0.1,
+        1.5,
+        { x: '12%', top: '12%', bottom: `${bottom}px` },
+      );
+      void flow.setViewport(viewport, { duration: still ? 0 : 500 });
+      return focus;
+    }
+  }
+  if (point) {
+    void flow.setCenter(point.x + NODE_WIDTH / 2, point.y + 130, {
+      zoom: Math.max(0.85, flow.getZoom()),
+      duration: still ? 0 : 650,
+    });
+  } else void flow.fitView({ padding: 0.22, duration: still ? 0 : 500, maxZoom: 1.1 });
+  return focus;
 }

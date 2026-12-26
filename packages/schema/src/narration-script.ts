@@ -1,3 +1,5 @@
+import { visibleDrawings, type BoardDrawing } from './board-drawings';
+import { simulationDuration, visibleModelParts } from './model-edits';
 import type { BoardDocument } from './board';
 import { everyBoardPage, readerBoard } from './board-pages';
 
@@ -38,6 +40,8 @@ export type Beat = {
   edgeId: string | null;
   title: string;
   narration: string;
+  drawingIds?: string[];
+  scene?: { partId?: string; from?: number; to?: number };
 };
 
 const sentence = (text: string) => {
@@ -137,7 +141,7 @@ function edgeLine(
  * Each beat is spoken prose: the agent's narration where it wrote some, otherwise sentences
  * built from labels and summaries. Captions show the same words the narrator says.
  */
-export function playbackTimeline(board: BoardDocument): Beat[] {
+function graphTimeline(board: BoardDocument): Beat[] {
   const nodes = new Map(board.nodes.map((node) => [node.id, node]));
   const intro: Beat = {
     id: 'intro',
@@ -210,7 +214,106 @@ export function playbackTimeline(board: BoardDocument): Beat[] {
   return beats;
 }
 
-/** Everything reached up to and including a beat: shown in full while the rest is dimmed. */
+export function canPlay(board: BoardDocument) {
+  return !!(board.nodes.length || board.model3d?.parts.length || visibleDrawings(board).length);
+}
+
+/** Anchors follow the corresponding concept, including repeat visits. Group a label
+ * with its geometry. Batch dense ungrouped artwork so every mark is still reached. */
+function addDrawings(board: BoardDocument, beats: Beat[]) {
+  const anchored = new Map<string, string[]>();
+  const standalone = new Map<string, BoardDrawing[]>();
+  for (const mark of visibleDrawings(board)) {
+    if (mark.anchorId) {
+      const ids = anchored.get(mark.anchorId) ?? [];
+      ids.push(mark.id);
+      anchored.set(mark.anchorId, ids);
+    } else {
+      const key = JSON.stringify([
+        mark.layerId,
+        mark.groupId ?? null,
+        mark.groupId ? null : mark.id,
+      ]);
+      const group = standalone.get(key) ?? [];
+      group.push(mark);
+      standalone.set(key, group);
+    }
+  }
+  for (const beat of beats) {
+    const ids = beat.nodeId && anchored.get(beat.nodeId);
+    if (ids) beat.drawingIds = ids;
+  }
+  const groups = [...standalone.values()];
+  const batch = Math.max(1, Math.ceil(groups.length / 32));
+  for (let i = 0; i < groups.length; i += batch) {
+    const marks = groups.slice(i, i + batch).flat();
+    const first = marks[0]!;
+    const labels = marks.flatMap((m) => (m.text?.trim() ? [m.text.trim()] : []));
+    const title = labels[0] || (first.groupId?.replace(/[-_]/g, ' ') ?? upperFirst(first.shape));
+    beats.push({
+      id: 'drawing:' + first.id,
+      nodeId: null,
+      edgeId: null,
+      title: title.slice(0, 80),
+      drawingIds: marks.map((mark) => mark.id),
+      narration: sentence(labels.join('. ').slice(0, 500) || title),
+    });
+  }
+}
+
+export function playbackTimeline(board: BoardDocument): Beat[] {
+  const beats = graphTimeline(board);
+  addDrawings(board, beats);
+  const parts = visibleModelParts(board.model3d?.parts ?? []);
+  if (!parts.length) return beats;
+  if (beats.length === 1) beats[0]!.scene = {};
+  for (const part of parts) {
+    const joint = part.joint;
+    const description = [part.name, part.material, part.assembly].filter(Boolean).join(', ');
+    const movement = joint
+      ? ' The ' +
+        joint.kind +
+        (joint.kind === 'slider' || joint.kind === 'spring'
+          ? ' moves along the '
+          : ' turns about the ') +
+        joint.axis +
+        ' axis.'
+      : '';
+    beats.push({
+      id: 'part:' + part.id,
+      scene: { partId: part.id },
+      nodeId: null,
+      edgeId: null,
+      title: part.name,
+      narration: sentence(description) + movement,
+    });
+  }
+  const duration = simulationDuration(parts);
+  if (duration) {
+    // Scrubbing to the midpoint reaches the far end of a hinge or slider.
+    for (let step = 0; step < 4; step++) {
+      const from = (duration * step) / 4,
+        to = (duration * (step + 1)) / 4;
+      beats.push({
+        id: 'motion:' + step,
+        scene: { from, to },
+        nodeId: null,
+        edgeId: null,
+        title: 'Motion',
+        narration: '',
+      });
+    }
+    beats.push({
+      id: 'motion:end',
+      scene: { from: duration },
+      nodeId: null,
+      edgeId: null,
+      title: 'End of motion',
+      narration: 'Simulation complete.',
+    });
+  }
+  return beats;
+}
 
 /**
  * Every sentence the player can speak for a board, as someone who only views it sees it: every

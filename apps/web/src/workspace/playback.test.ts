@@ -169,3 +169,61 @@ describe('narration timing and voice', () => {
     expect(britishVoice([])).toBeNull();
   });
 });
+
+describe('canvas playback', () => {
+  const mark = (id: string, text: string) => ({
+    id,
+    shape: 'text' as const,
+    x: 50,
+    y: 120,
+    text,
+    ink: 'sky' as const,
+    line: 'solid' as const,
+    strokeWidth: 2,
+  });
+  it('plays standalone drawing groups in reading order without exposing hidden layers', () => {
+    const page = {
+      ...doc({ title: 'Workshop', description: 'Top view', nodes: [], edges: [] }),
+      drawings: [
+        { ...mark('first', 'Door'), groupId: 'entry' },
+        { ...mark('second', 'Handle'), groupId: 'entry' },
+        { ...mark('hidden', 'Private remark'), layerId: 'private' },
+        mark('bench', 'Bench'),
+      ],
+      drawingLayers: [{ id: 'private', name: 'Private', hidden: true }],
+    };
+    const beats = playbackTimeline(page);
+    expect(beats.map((b) => b.drawingIds)).toEqual([undefined, ['first', 'second'], ['bench']]);
+    expect(JSON.stringify(beats)).not.toContain('Private remark');
+    expect(revealed(beats, 1).drawings).toEqual(new Set(['first', 'second']));
+  });
+  it('brings anchored drawings in with their concept and includes only visible 3D parts and motion', () => {
+    const page = doc(EMAIL_DEMO);
+    const node = page.nodes[0]!;
+    page.drawings = [{ ...mark('note', 'Here'), anchorId: node.id }];
+    const part = {
+      id: 'plate',
+      name: 'Plate',
+      shape: 'box' as const,
+      size: [120, 80, 10] as [number, number, number],
+      position: [0, 0, 0] as [number, number, number],
+      rotation: [0, 0, 0] as [number, number, number],
+      color: '#123456',
+    };
+    page.model3d = {
+      version: 1,
+      parts: [
+        {
+          ...part,
+          joint: { kind: 'hinge', axis: 'Y', pivot: [-60, 0, 0], travel: 90, period: 2 },
+          operation: { tool: 'tool', kind: 'subtract' },
+        },
+        { ...part, id: 'tool', name: 'Hole' },
+      ],
+    };
+    const beats = playbackTimeline(page);
+    expect(beats.find((b) => b.nodeId === node.id)?.drawingIds).toEqual(['note']);
+    expect(beats.filter((b) => b.scene?.partId).map((b) => b.title)).toEqual(['Plate']);
+    expect(beats.filter((b) => b.scene?.to).map((b) => b.scene?.to)).toEqual([0.5, 1, 1.5, 2]);
+  });
+});

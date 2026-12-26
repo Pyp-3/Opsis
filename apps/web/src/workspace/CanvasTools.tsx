@@ -68,44 +68,46 @@ export function CanvasTools({
           >
             <Redo2 size={16} />
           </button>
-          <span />
-          <button
-            aria-label="Zoom out"
-            title="Zoom out"
-            onClick={() => void flow.zoomOut({ duration: 200 })}
-          >
-            <ZoomOut size={16} />
-          </button>
-          <button
-            aria-label="Zoom in"
-            title="Zoom in"
-            onClick={() => void flow.zoomIn({ duration: 200 })}
-          >
-            <ZoomIn size={16} />
-          </button>
-          <button aria-label="Fit diagram" title="Fit diagram" onClick={fit}>
-            <Expand size={16} />
-          </button>
-          <button aria-label="Read from top" title="Read from top at 100%" onClick={readingView}>
-            <ArrowDownToLine size={16} />
-          </button>
-          <button
-            aria-label="Arrange downward"
-            title="Arrange downward (undoable)"
-            disabled={busy || !board}
-            onClick={() => void arrangeDownward()}
-          >
-            <ListTree size={16} />
-          </button>
-          <button
-            aria-label="Canvas colours"
-            title="Canvas look & details"
-            disabled={!board || readOnly}
-            onClick={() => navigate('/canvas/settings')}
-          >
-            <Palette size={16} />
-          </button>
-          <span />
+          <div className="diagram-tools">
+            <span />
+            <button
+              aria-label="Zoom out"
+              title="Zoom out"
+              onClick={() => void flow.zoomOut({ duration: 200 })}
+            >
+              <ZoomOut size={16} />
+            </button>
+            <button
+              aria-label="Zoom in"
+              title="Zoom in"
+              onClick={() => void flow.zoomIn({ duration: 200 })}
+            >
+              <ZoomIn size={16} />
+            </button>
+            <button aria-label="Fit diagram" title="Fit diagram" onClick={fit}>
+              <Expand size={16} />
+            </button>
+            <button aria-label="Read from top" title="Read from top at 100%" onClick={readingView}>
+              <ArrowDownToLine size={16} />
+            </button>
+            <button
+              aria-label="Arrange downward"
+              title="Arrange downward (undoable)"
+              disabled={busy || !board}
+              onClick={() => void arrangeDownward()}
+            >
+              <ListTree size={16} />
+            </button>
+            <button
+              aria-label="Canvas colours"
+              title="Canvas look & details"
+              disabled={!board || readOnly}
+              onClick={() => navigate('/canvas/settings')}
+            >
+              <Palette size={16} />
+            </button>
+            <span />
+          </div>
           <button
             aria-label="Add a concept"
             title="Add a concept"
