@@ -470,3 +470,74 @@ it('keeps a request for one box per block with no flowchart static and connected
     town: { columns: 5, rows: 5, crossings: 'open', packets: 0, vehicles: 0 },
   });
 });
+
+it('keeps a repair for disjoint model parts in 3D without asking for a replacement diagram', async () => {
+  const proposal = (x: number) => ({
+    title: 'Plate',
+    description: 'Cut',
+    reply: 'Preview',
+    nodes: [],
+    edges: [],
+    modelEdits: {
+      upsert: [
+        { ...modelPart('plate', 'box', 0), operation: { kind: 'subtract', tool: 'bore' } },
+        { ...modelPart('bore', 'cylinder', 0), size: [20, 120, 20], position: [x, 50, 0] },
+      ],
+      remove: [],
+    },
+  });
+  const { app, complete } = setup(proposal(200), proposal(0));
+  const result = await app.inject({
+    method: 'POST',
+    url: '/v1/boards/generate',
+    payload: {
+      agent: 'codex',
+      prompt: 'Cut a hole through a plate',
+      modelBase: { version: 1, parts: [] },
+    },
+  });
+  expect(complete).toHaveBeenCalledTimes(2);
+  const repair = sent(complete, 1);
+  expect(repair.user).toContain('bore misses plate');
+  expect(repair.user).toContain('corrected 3D proposal');
+  expect(result.json().modelProposal.scene.parts[1].position).toEqual([0, 50, 0]);
+});
+
+it.each([
+  { size: [160, 10, 60], rotation: [0, 0, 0], axis: 'Z' },
+  { size: [160, 60, 10], rotation: [90, 0, 0], axis: 'Z' },
+  { size: [160, 10, 60], rotation: [90, 0, 0], axis: 'Y' },
+])(
+  'repairs a hinge perpendicular to the specified edge after rotating $size by $rotation',
+  async ({ size, rotation, axis }) => {
+    const answer = (direction: string) => ({
+      title: 'Plate',
+      description: 'Swing',
+      reply: 'Preview plate',
+      modelEdits: {
+        remove: [],
+        upsert: [
+          {
+            ...modelPart('plate', 'box', 0),
+            size,
+            rotation,
+            joint: { kind: 'hinge', axis: direction, travel: 90, period: 2, pivot: [-80, 0, 0] },
+          },
+        ],
+      },
+    });
+    const { app, complete } = setup(answer(axis === 'Z' ? 'Y' : 'Z'), answer(axis));
+    const result = await app.inject({
+      method: 'POST',
+      url: '/v1/boards/generate',
+      payload: {
+        agent: 'codex',
+        prompt: 'Build a plate. Hinge the left 60 mm edge through 90 degrees.',
+        modelBase: { version: 1, parts: [] },
+      },
+    });
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(sent(complete, 1).user).toContain('60 mm edge runs along ' + axis);
+    expect(result.json().modelProposal.scene.parts[0].joint.axis).toBe(axis);
+  },
+);

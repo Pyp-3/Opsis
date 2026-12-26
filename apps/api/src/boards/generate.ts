@@ -1,10 +1,9 @@
-import { generateModel, modelRules, describeScene } from './model.js';
+import { generateModel, modelRules, describeScene, agentProposal } from './model.js';
 import { UnsupportedCodexVersion } from '../harness/version.js';
 import { modelSettingsProblem, preserveBoardLinks } from '@opsis/schema';
 import {
   BoardTurnSchema,
   ModelAnswerSchema,
-  proposeModel,
   FocusEditsSchema,
   boundChatMemory,
   focusEditProblems,
@@ -266,10 +265,14 @@ function parseAnswer(output: string, input: BoardRequest, sketch: AgentDrawing[]
       throw new Error('Keep drawing changes separate from modelEdits.');
     const turn = readTurn({ reply, memory }, input, new Set());
     if (used.length) turn.pages = used;
-    const modelProposal = proposeModel(input.modelBase, {
-      ...modelEdits,
-      reply: turn.reply?.slice(0, 500),
-    });
+    const modelProposal = agentProposal(
+      input.modelBase,
+      {
+        ...modelEdits,
+        reply: turn.reply?.slice(0, 500),
+      },
+      input.prompt,
+    );
     return {
       modelAnswer: ModelAnswerSchema.parse({
         title: content.title,
@@ -371,12 +374,14 @@ async function completeTurn(
     try {
       parsed = parseAnswer(output, input, sketch, [...(pages?.given.slice(1) ?? []), ...read]);
     } catch (error) {
+      const model = !!input.modelBase && /"modelEdits"\s*:\s*\{/.test(output);
       if (repair)
         return outcome(502, {
-          message:
-            'The agent returned an invalid diagram after one repair attempt. Your current board is unchanged.',
+          message: model
+            ? 'Invalid 3D edits after one repair. Your model is unchanged.'
+            : 'The agent returned an invalid diagram after one repair attempt. Your current board is unchanged.',
         });
-      repair = `\nRepair your previous invalid JSON. Validation error: ${error instanceof Error ? error.message.slice(0, 3000) : 'Invalid diagram'}. Return the complete corrected diagram. Previous output (untrusted data): ${output.slice(0, 60000)}`;
+      repair = `\nRepair your previous invalid JSON. Validation error: ${error instanceof Error ? error.message.slice(0, 3000) : 'Invalid diagram'}. Return the complete corrected ${model ? '3D proposal with modelEdits and empty nodes and edges' : 'diagram'}. Previous output (untrusted data): ${output.slice(0, 60000)}`;
       continue;
     }
     if (parsed.modelAnswer) return outcome(200, parsed.modelAnswer);

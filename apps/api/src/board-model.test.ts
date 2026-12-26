@@ -5,7 +5,7 @@ import { signIn } from './test-session.js';
 import type { LLMRequest } from './harness/types.js';
 import { HarnessError } from './harness/errors.js';
 
-async function run(complete: (request: LLMRequest) => Promise<string>) {
+async function run(complete: (request: LLMRequest) => Promise<string>, prompt = 'Add a sphere') {
   const app = buildApp({
     databasePath: ':memory:',
     boardClientFactory: async () => ({ model: 'fake', complete }),
@@ -16,7 +16,7 @@ async function run(complete: (request: LLMRequest) => Promise<string>) {
       method: 'POST',
       url: '/v1/boards/generate',
       payload: {
-        prompt: 'Add a sphere',
+        prompt,
         agent: 'claude',
         modelEdit: { scene: { version: 1, parts: [modelPart('base', 'box', 0)] } },
       },
@@ -168,4 +168,96 @@ it('stages a local mesh without sending its vertices or faces to a provider', as
   } finally {
     await app.close();
   }
+});
+
+it('supplies evaluated dimensions and instructions for joints and bores without changing the stored link', async () => {
+  const app = buildApp({
+    databasePath: ':memory:',
+    boardClientFactory: async () => ({ model: 'fake', complete }),
+  });
+  const source = modelPart('plate', 'box', 0);
+  const driven = {
+    ...modelPart('wheel', 'cylinder', 1),
+    link: { source: 'plate', axis: 'X', ratio: 0.3 },
+  };
+  const complete = vi.fn<(request: LLMRequest) => Promise<string>>(async () =>
+    JSON.stringify({ reply: 'Inspect', remove: [], upsert: [], actions: { inspect: {} } }),
+  );
+  try {
+    await signIn(app);
+    const result = await app.inject({
+      method: 'POST',
+      url: '/v1/boards/generate',
+      payload: {
+        agent: 'claude',
+        prompt: 'Measure this wheel',
+        modelEdit: { scene: { version: 1, parts: [source, driven] } },
+      },
+    });
+    expect(result.statusCode).toBe(200);
+    expect(result.json().scene.parts[1]).toEqual(driven);
+    const { system, user } = complete.mock.calls[0]![0];
+    expect(JSON.parse(user).scene.parts[1].size).toEqual([30, 100, 100]);
+    expect(system).toContain('parallel to the hinge edge');
+    expect(system).toContain('one upsert per ID');
+    expect(system).toContain('axial bore');
+  } finally {
+    await app.close();
+  }
+});
+
+it('repairs a rotated cutter that misses the base and identifies both parts', async () => {
+  const complete = vi.fn(async (request: LLMRequest) =>
+    JSON.stringify({
+      reply: 'Cut',
+      remove: [],
+      upsert: [
+        { id: 'base', operation: { kind: 'subtract', tool: 'bit' } },
+        {
+          ...modelPart('bit', 'cylinder', 0),
+          size: [10, 140, 10],
+          rotation: [0, 0, 90],
+          position: [0, request.user.includes('bit misses base') ? 50 : 115, 0],
+        },
+      ],
+    }),
+  );
+  const result = await run(complete);
+  expect(complete).toHaveBeenCalledTimes(2);
+  expect(result.statusCode).toBe(200);
+  expect(result.json().scene.parts[1].position).toEqual([0, 50, 0]);
+});
+
+it('repairs the direction of a motorized wheel and axial bore across a shaft', async () => {
+  const complete = vi.fn(async (request: LLMRequest) => {
+    const rotation = request.user.includes('Align all three cylinders along X')
+      ? [0, 0, -90]
+      : [90, 0, 0];
+    const cylinder = (id: string, size: number[]) => ({
+      ...modelPart(id, 'cylinder', 0),
+      size,
+      rotation,
+      position: [0, 0, 0],
+    });
+    return JSON.stringify({
+      reply: 'Wheel',
+      remove: [],
+      upsert: [
+        { ...cylinder('shaft', [20, 160, 20]), rotation: [0, 0, 90] },
+        {
+          ...cylinder('wheel', [60, 15, 60]),
+          operation: { kind: 'subtract', tool: 'cut' },
+          joint: { kind: 'motor', axis: 'X', pivot: [0, 0, 0], travel: 360, period: 1 },
+        },
+        cylinder('cut', [20, 17, 20]),
+      ],
+    });
+  });
+  const result = await run(
+    complete,
+    'Build a shaft 160 mm long along X and a wheel with a 20 mm axial bore. Rotate the wheel around the shaft.',
+  );
+  expect(complete).toHaveBeenCalledTimes(2);
+  expect(result.statusCode).toBe(200);
+  expect(result.json().scene.parts[2].rotation).toEqual([0, 0, -90]);
 });

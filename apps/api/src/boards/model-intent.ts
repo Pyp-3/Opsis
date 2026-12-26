@@ -1,0 +1,56 @@
+import { resolvedSize, rotate, type ModelScene, type Vector3 } from '@opsis/schema';
+
+const axes = ['X', 'Y', 'Z'] as const;
+const basis: Vector3[] = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
+function worldAxis(local: Vector3, rotation: Vector3) {
+  const direction = rotate(local, rotation);
+  return axes.find((_, i) => Math.abs(direction[i]!) > 1 - 1e-10);
+}
+
+// Only check explicit, unambiguous constraints on new parts. A request to
+// inspect an existing mechanism must never force a change in its geometry.
+export function axisProblem(prompt: string, before: ModelScene, after: ModelScene) {
+  const added = after.parts.filter((p) => !before.parts.some((old) => old.id === p.id));
+  const edge = prompt.match(
+    /\bhing(?:e|ed|ing)\s+(?:(?:along|on|at|the|its|left|right|top|bottom)\s+)*(\d+(?:\.\d+)?)\s*mm\s+edge\b/i,
+  );
+  if (edge) {
+    const hinged = added.filter((p) => p.shape === 'box' && p.joint?.kind === 'hinge');
+    const plate = hinged[0];
+    if (hinged.length === 1 && plate) {
+      const length = Number(edge[1]);
+      const size = resolvedSize(plate, after.parts);
+      const candidates = basis.filter((_, i) => Math.abs(size[i]! - length) < 1e-7);
+      if (candidates.length === 1 && candidates[0]) {
+        const axis = worldAxis(candidates[0], plate.rotation);
+        if (axis && axis !== plate.joint?.axis)
+          return `On ${plate.id} the ${length} mm edge runs along ${axis}. Use joint.axis ${axis} for this placement.`;
+      }
+    }
+  }
+  const shaft = prompt.match(/\bshaft\b[^.!?\n]{0,80}\balong\s+(?:the\s+)?([xyz])\b/i);
+  if (
+    !shaft ||
+    !/\baxial bore\b/i.test(prompt) ||
+    !/\b(?:around|about) (?:the |its )?shaft\b/i.test(prompt)
+  )
+    return;
+  const cylinders = added.filter((p) => p.shape === 'cylinder');
+  const wheel = cylinders.find(
+    (p) => p.joint?.kind === 'motor' && p.operation?.kind === 'subtract',
+  );
+  if (cylinders.length !== 3 || !wheel || !cylinders.some((p) => p.id === wheel.operation?.tool))
+    return;
+  const axis = axes.find((a) => a === shaft[1]?.toUpperCase());
+  if (
+    axis &&
+    (wheel.joint?.axis !== axis || cylinders.some((p) => worldAxis([0, 1, 0], p.rotation) !== axis))
+  ) {
+    const rotation = { X: '[0,0,90]', Y: '[0,0,0]', Z: '[90,0,0]' }[axis];
+    return `Align all three cylinders along ${axis}: use rotation ${rotation} for shaft, wheel and axial bore and motor axis ${axis}.`;
+  }
+}
