@@ -496,6 +496,43 @@ For supported synthetic terminal flows, edit **Sample data → Update sample** t
 recalculate previews. These calculations do not execute displayed commands or read
 files from your computer. See the [process engine](PROCESS-ENGINE.md).
 
+### Animate a drawing
+
+In **Chat**, select **Demo · local** on a fresh page and ask **Animate a 2D bouncing ball**.
+Open **Canvas → Play the process** and press **Play**. Scrub to 1.00 s to see the ball
+touch the floor. Close the player and ask **Make the animation slower**. Review the
+change on Canvas and apply it. The bounce now happens at 2.00 s and ends at 4.00 s.
+The saved board and shared link both replay the same path.
+
+With a connected agent, describe the objects, timing and what should stay still.
+
+> Animate a 2D wheel with four spokes. Rotate the spokes clockwise once in four
+> seconds around the hub. Leave the stand and ground still. Fade in a short title
+> over the first second. Use Play the process with no flowchart.
+
+**Edit the motion.** Open the drawing tools, choose **Select drawings**, pick one
+drawing and expand **Animation**. Choose a keyframe or add one. Set its time and
+the values you want to change. Submit the change and reopen the player to see it.
+Each submission is undoable. You can also select a drawing and describe its motion
+in Chat. A proposed edit to your selection needs review.
+
+- X and Y are offsets from the original drawing in canvas units. Positive Y goes
+  down. Turns are clockwise in degrees, so 720 makes two full turns. The pivot is
+  an offset from the center of that drawing. A group can move together by giving
+  each member the same displacement and times.
+- Scale and opacity start at 1. To fade in, set opacity to 0 at time 0, then to
+  1 at the desired time. Blank properties carry forward from the preceding key.
+- **Linear** moves at constant speed, **Smooth** eases in and out, and **Hold**
+  jumps at the destination time. Each drawing accepts up to 32 distinct keys over
+  120 seconds, with at least one key after zero. Shorter tracks hold their final pose.
+- Visible drawings share one clock. On mixed pages the diagram plays first and
+  the 3D model follows the drawing animation. Step controls visit up to 32 intervals.
+  The scrubber and continuous playback use every keyframe. Closing the player
+  restores the original drawing. Hidden layers remain hidden.
+- Save the board or export editable JSON to keep motion. Still image exports show
+  the authored drawing. Keyframes describe visual motion. Use [3D physics](MODELS-3D.md#replay-impacts)
+  for calculated contact impulses and loads.
+
 ## Import and export
 
 Use **Import** for saved board JSON, legacy OSG, text/Markdown or a legacy database bundle. Inspect the preview before creating private copies. From **Export**:

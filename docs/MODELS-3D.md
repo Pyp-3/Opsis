@@ -21,8 +21,9 @@ faces stay with Opsis. A single turn proposes either 3D changes or 2D content.
 For a matching dimensioned sketch, ask for it in a second turn. On mixed
 pages use **Show 3D** or **Show 2D** to switch views.
 
-**Play the process** starts with the page overview. Attached drawings follow
-their concepts. Standalone groups play together in visible layer order.
+**Play the process** starts with the diagram if there is one. On static pages,
+attached drawings follow their concepts and standalone groups play in visible
+layer order. [Animated drawings](USER-GUIDE.md#animate-a-drawing) play together.
 The player highlights each visible solid, then runs the joint simulation.
 The four equal motion steps let you jump to the midpoint of a hinge cycle.
 Play, pause, change speed or scrub without editing the board. Readers with a
@@ -244,9 +245,9 @@ frequency. Both motion and readings use the same time when playing or seeking.
 **Readings.** Vectors follow world X, Y, Z order. The reaction force and moment
 are those needed to support the individual part at the specified pivot for
 rotation, or at its center otherwise. Axial effort times velocity gives
-mechanical power. Each part has an independent support. A group name does
-not connect supports. There is no load transfer, impact response, deformation
-or prediction of material failure. The end stop excludes impact impulses.
+mechanical power. The default supports are independent. Naming an assembly
+does not connect supports. Enable impact response to transfer loads along a
+rail. A cantilever reports its reaction at the clamped end.
 
 **Contacts.** Touching parts appear amber and overlapping parts appear red.
 The scan searches between rendered frames for each pair’s first contact,
@@ -254,8 +255,8 @@ including initial contact. It excludes hidden cutters, empty geometry and
 procedural towns. It uses round surfaces for spheres and compatible parallel
 cylinders, including matching bores. Other checks use the calculation mesh.
 A partial check means some pairs or time intervals remain unresolved. Inspect
-the geometry or simplify the scene before drawing conclusions. Contact alone
-does not change a part’s motion.
+the geometry or simplify the scene before drawing conclusions. With impact
+response off, a contact is purely observational.
 
 With a connected provider, try this in either chat.
 
@@ -266,6 +267,54 @@ With a connected provider, try this in either chat.
 
 At that pose the beam is at 45° and the required torque is about 4.318 N·m.
 Select the beam to check the local results before applying the proposal.
+
+### Replay impacts
+
+On a fresh page, try **Build a bounce test** with Demo in Chat or Model.
+
+1. Click **Impact 1** in the physics readings. At about 0.2327 s the cube
+   hits the pad. The impulse on the cube is +32.385 N·s along Y. Use **Next
+   impact** to compare the smaller rebound. **Apply model** saves the trajectory
+   inputs for **Play the process**.
+2. In Model, expand **Impact response**, set **Restitution** to 0 and click
+   **Update impacts**. Select the landing pad. At 0.5 s the contact load on the
+   pad is about −86.982 N along Y, including the extra 10 N on the cube. Its
+   support also carries the pad’s weight. The signed impulse measures the
+   change in momentum. It cannot tell you the peak force during a collision.
+3. Try **Set restitution to 0.6** in the model assistant. At 1, a single
+   unconstrained pair recovers its full relative approach speed. At 0, the
+   bodies settle together. **Disable impacts** restores detection only.
+
+Use unrotated solid boxes or round spheres. Each moving part needs a material
+and a load-driven slider with nonzero travel. Sliders share one world axis.
+Start clear of other parts or just touching. Set travel beyond the intended
+impact. The two travel stops are measured from rest and absorb impacts.
+Rebounds at or below 1 mm/s settle. Simultaneous contacts share one time in the
+player. Equivalent fixed supports share the load equally. Only axial motion
+and transfer are modeled. There is no friction, rolling or free-body rotation.
+A solver warning freezes the unresolved interval. Shorten the motion or
+simplify the stack before interpreting results there.
+
+### Inspect elastic deformation
+
+Choose **Build a cantilever** on a fresh page. The 200 × 20 × 10 mm aluminium
+beam is clamped at its negative X end and carries 10 N downward plus its own
+weight. At 69 GPa, the free tip moves about −0.06027 mm in Y. The estimated
+peak normal stress is 3.159 MPa. Change **Deformation view** from **Up to
+100×** to **Actual size** or **Rest shape**. This changes only the preview.
+
+To specify your own beam, select a fixed, unrotated solid box with a material.
+Expand **Elastic deformation**, choose the axis and clamped end, enter Young’s
+modulus in GPa and click **Apply elasticity**. Axial strain is measured at the
+clamp. Tip displacement is an XYZ vector in mm. The estimate distributes
+self-weight along the beam and places applied and sustained contact forces
+at the free face center, ignoring their offsets.
+
+The small-deflection estimate is quasi-static. Deformation never moves a
+contact boundary or changes exported geometry. It does not model transient
+impact stress, permanent deformation, buckling or fracture. If strain exceeds
+1% or the estimated slope exceeds 0.1, Opsis shows the rest shape and a
+warning. These are limits of the approximation, not material strength ratings.
 
 ## 6. Exchange geometry and estimate material
 

@@ -115,6 +115,17 @@ the Opsis host (concepts as labelled circles, drawings exactly as painted); a de
 without its local Node service answers with SVG markup instead. Agents cannot change drawings the reader has locked, or
 drawings on locked or hidden layers, and cannot lock, hide or unlock anything themselves.
 
+For **Play the process**, `opsis_add_drawings` and `opsis_update_drawing` accept
+an optional `motion` on each drawing. For example, an ellipse with
+`"motion":{"keyframes":[{"time":1,"x":180,"y":120},{"time":2,"x":360,"y":0}]}`
+moves down and right, then back up as it travels right. These are offsets from
+rest. Keyframe times in seconds must increase, with at least one positive time,
+up to 32 keys through 120 s. Clockwise `rotation`, `scale`, `opacity` and arrival
+`easing` (`linear`, `smooth` or `hold`) are optional. An optional `pivot` beside
+`keyframes` offsets the center in canvas units. Use `motion: null` on an update to
+clear it. `opsis_get_board` reports the saved motion. The rendering tool shows
+the original drawing. See [Animate a drawing](../../docs/USER-GUIDE.md#animate-a-drawing).
+
 New concepts are placed clear of existing ones; **Arrange downward** on the canvas tidies a
 larger agent-built diagram. Agents cannot see or change which board your browser has open, run
 generations, delete boards, change sharing, or edit anyone else's boards.

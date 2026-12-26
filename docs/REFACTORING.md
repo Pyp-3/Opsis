@@ -447,3 +447,51 @@ demo diagrams and fake CLI runners. No live account is needed.
   test. Other targets retain their existing link handling. The cache includes
   the writer source to prevent reusing an old archive. A retry alone would
   leave the same failing command in each cold build.
+
+## Motion, impact and provider decisions (2026-12-26)
+
+- **2D animation.** The existing player could highlight a drawing, but a ball
+  stayed still. Optional keyframes on each mark survive the existing drawing
+  edits, imports and undo history. A board-level list would leave dangling
+  references after copying or deleting shapes. Pivots follow their own marks,
+  so coordinated groups need compatible tracks.
+- **Playback.** A short track crossed multiple keys in one frame. One elapsed
+  clock feeds only animated SVG groups, including labels on the other layer.
+  Separate CSS animations would lose synchronization when scrubbing or changing
+  speed. The camera reserves the swept bounds once. A conservative circle for
+  rotation can leave extra space. Hidden marks contribute neither time nor bounds.
+- **Editing.** A blank channel inherits the previous key. Filling defaults
+  into every field would change later motion when a reader edits an earlier key.
+  The form keeps sparse values, rejects duplicate times and submits one undoable
+  edit. Changing a preceding key can therefore change several later poses.
+- **Choosing the medium.** Fake runners returned static art for a request to
+  animate a selection. A live model returned a sketch for a dimensioned elastic
+  column and another omitted the start of a requested fade. The shared workflow
+  checks explicit requests and permits one correction. Forcing every answer to
+  use a graph, 3D model or animation would break ordinary diagrams. Ambiguous
+  requests still rely on model judgment. Grok's CLI exceeded 30,000 characters
+  with both extensions, so it gets one and reuses drawing definitions.
+- **Rail impacts.** The original drop passes through a pad by design. An optional
+  restitution setting enables analytic flight intervals and [momentum transfer](https://mechanics.ju.se/Kinetics/ImpulseMomentum.html).
+  A per-frame solver would depend on playback speed. A separate sustained
+  force solve avoids deriving peak force from the display rate. A [low-speed
+  cutoff](https://box2d.org/documentation/md_simulation.html) terminates tiny
+  bounces. Complex or ill-conditioned contacts can exhaust the bounded solve.
+- **Simultaneous loads.** Reordering two fixed supports changed their readings.
+  Equal shares remove the arbitrary order where rail geometry alone cannot
+  determine the distribution. This ignores differences in support stiffness.
+  Eight sliders exhausted a fixed iteration count. A trajectory-wide work limit
+  now allows longer solves for small stacks without unbounded work. Endpoint
+  rounding gets a narrow tolerance plus a closing-contact check.
+- **Elasticity.** Reference cases cover [axial extension](https://emweb.unl.edu/NEGAHBAN/Em325/04-Extension-of-bars/Extension%20of%20bars.htm),
+  [cantilever deflection](https://www.ce.memphis.edu/4122/notes/pdfs/beam_deflections_and_slopes.pdf)
+  and [bending stress](https://web.mae.ufl.edu/uhk/strength.htm). Closed-form
+  estimates fit a clamped rectangular beam. A general finite-element solver
+  would need a mesh and boundary conditions the document does not contain.
+  The preview bends sections without feeding magnified positions into impact
+  tests or exports. Large deflections are outside this estimate.
+- **CLI accounting.** Both hosts discarded a reported 54 cache writes. The
+  shared reader now preserves a nonnegative count, including zero, and leaves
+  missing data unknown. Inferring it from total input would double-count some
+  usage. A compatible usage envelope alone cannot establish support for a
+  new CLI release.

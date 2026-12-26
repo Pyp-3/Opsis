@@ -75,6 +75,13 @@ stream events, usage and no-call limit reporting against that release. Use sanit
 fixtures and fake runners on both hosts, including cancellation and failure cases.
 Any live provider test requires separate authorization.
 
+The accepted series apply to the executable on the host running Opsis. A newer
+CLI may work independently and still fail this check before a model request.
+The model picker and subscription limits describe the connected account and
+cannot override the version check. Opsis records Codex cache writes when the
+[completed turn](https://github.com/openai/codex/blob/rust-v0.162.0/codex-rs/exec/src/exec_events.rs#L61-L72)
+reports them. Missing and invalid counts stay unknown.
+
 Kimi 1.52 loads installed plugins even for an empty custom tool list. Opsis therefore
 refuses generation when `~/.kimi/plugins` contains entries. Grok runs only with
 its default configuration: custom configuration, extensions or unrecognized state
