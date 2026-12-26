@@ -108,3 +108,20 @@ it('finds exact tangency of two round spheres away from the faceted meridians', 
     state({ ...box, shape: 'sphere' }, { ...other, shape: 'sphere', position: [p, p, p] }),
   ).toBe('contact');
 });
+
+it('recognizes sphere tangency to a sloped face and round cylinder between tessellation samples', () => {
+  const sphere: ModelPart = { ...box, shape: 'sphere' };
+  const angle = (17 * Math.PI) / 180;
+  const position: Vector3 = [100 * Math.cos(angle), 100 * Math.sin(angle), 0];
+  const plate: ModelPart = { ...other, rotation: [0, 0, 17], position };
+  expect(state(sphere, plate)).toBe('contact');
+  expect(state({ ...plate, size: [100.001, 100, 100] }, sphere)).toBe('overlap');
+  expect(state(sphere, { ...plate, size: [99.999, 100, 100] })).toBeUndefined();
+  const cylinder: ModelPart = {
+    ...other,
+    shape: 'cylinder',
+    position: [position[0], 0, position[1]],
+  };
+  expect(state(cylinder, sphere)).toBe('contact');
+  expect(state(sphere, { ...other, size: [1000, 1000, 1000] })).toBe('overlap');
+});

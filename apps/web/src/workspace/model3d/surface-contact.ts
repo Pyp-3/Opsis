@@ -166,14 +166,53 @@ function contained(body: Solid, other: Solid, budget: Budget) {
   return false;
 }
 
+// If the perpendicular projection is outside a face, the nearest point
+// lies on a segment, including its endpoints.
+function distanceToFace(point: V, face: Triangle) {
+  const n = unit(normal(face));
+  let interior = true;
+  let distance = Infinity;
+  for (const [i, v] of face.entries()) {
+    const edge = subtract(face[(i + 1) % 3]!, v);
+    const offset = subtract(point, v);
+    if (dot(n, cross(edge, offset)) < 0) interior = false;
+    const fraction = Math.min(1, Math.max(0, dot(offset, edge) / (dot(edge, edge) || 1)));
+    distance = Math.min(distance, Math.hypot(...subtract(offset, scale(edge, fraction))));
+  }
+  return interior && dot(n, n) > 0 ? Math.abs(dot(subtract(point, face[0]), n)) : distance;
+}
+
+function sphereGap(center: V, radius: number, other: Solid, budget: Budget) {
+  if (other.round) {
+    const { center: origin, radius: r, cylinder } = other.round;
+    const delta = subtract(center, origin);
+    if (!cylinder) return Math.hypot(...delta) - r - radius;
+    const { axis, half, bore } = cylinder;
+    const axial = dot(delta, axis);
+    const radial = Math.hypot(...subtract(delta, scale(axis, axial)));
+    return (
+      Math.hypot(Math.max(0, Math.abs(axial) - half), Math.max(0, radial - r, bore - radial)) -
+      radius
+    );
+  }
+  spend(budget, other.faces.length);
+  let distance = Infinity;
+  for (const face of other.faces) {
+    distance = Math.min(distance, distanceToFace(center, face));
+    if (distance < radius - tolerance) return distance - radius;
+  }
+  return inside(center, other, budget) ? -radius : distance - radius;
+}
+
 // Signed separation for spheres and parallel annular cylinders. A shaft
 // wholly in a bore is outside the material even when outer bounds overlap.
-function radialGap(a: Solid, b: Solid) {
+function radialGap(a: Solid, b: Solid, budget: Budget) {
+  if (a.round && !a.round.cylinder) return sphereGap(a.round.center, a.round.radius, b, budget);
+  if (b.round && !b.round.cylinder) return sphereGap(b.round.center, b.round.radius, a, budget);
   if (!a.round || !b.round) return;
   const { radius: r, cylinder: u } = a.round,
     { radius: s, cylinder: v } = b.round;
   const delta = subtract(a.round.center, b.round.center);
-  if (!u && !v) return Math.hypot(...delta) - r - s;
   if (!u || !v || Math.hypot(...cross(u.axis, v.axis)) > 1e-10) return;
   const axial = dot(delta, u.axis);
   const radial = Math.hypot(...subtract(delta, scale(u.axis, axial)));
@@ -186,12 +225,12 @@ function radialGap(a: Solid, b: Solid) {
 }
 
 export function possibleContact(a: Solid, b: Solid, padding: number, budget: Budget) {
-  const radial = radialGap(a, b);
+  const radial = radialGap(a, b, budget);
   if (radial !== undefined) return radial <= padding + tolerance;
   return !!traverse(index(a), index(b), padding + tolerance, budget);
 }
 export function contact(a: Solid, b: Solid, budget: Budget): Contact | undefined {
-  const radial = radialGap(a, b);
+  const radial = radialGap(a, b, budget);
   if (radial !== undefined)
     return radial > tolerance ? undefined : radial < -tolerance ? 'overlap' : 'contact';
   const left = index(a),
