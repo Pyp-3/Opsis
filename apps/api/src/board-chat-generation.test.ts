@@ -581,3 +581,157 @@ it('proposes a load-driven drop in Chat and checks collisions without changing t
   });
   expect(cleared.json().scene.parts[0].load).toBeUndefined();
 });
+
+it('previews impacts through both demo paths and keeps an explicit zero distinct from switching them off', async () => {
+  const { app } = setup();
+  const request = (prompt: string, data: object) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/boards/generate',
+      payload: { agent: 'demo', prompt, ...data },
+    });
+  const initial = { version: 1, parts: [] };
+  const bounce = await request('Build a bounce test', { modelBase: initial });
+  const proposal = bounce.json().modelProposal;
+  expect(bounce.json().nodes).toBeUndefined();
+  expect(proposal).toMatchObject({
+    scene: {
+      restitution: 0.6,
+      parts: [
+        {
+          name: 'Steel cube',
+          joint: { kind: 'slider', axis: 'Y', responsive: true, travel: 450, period: 1 },
+        },
+        { name: 'Landing pad', position: [0, -10, 0] },
+      ],
+    },
+    actions: { analyze: true, simulateAt: 0.1 },
+  });
+  const scene = proposal.scene;
+  const sample = await request('Build a bounce test at 0.4 s', { modelEdit: { scene: initial } });
+  expect(sample.json()).toMatchObject({ scene, actions: { analyze: true, simulateAt: 0.4 } });
+  const check = await request('Show impulse at 0.4 s', { modelBase: scene });
+  expect(check.json().modelProposal).toMatchObject({
+    scene,
+    actions: { analyze: true, simulateAt: 0.4 },
+  });
+  const catchIt = await request('Set restitution to 0', { modelEdit: { scene } });
+  expect(catchIt.json().scene).toEqual({ ...scene, restitution: 0 });
+  const caught = await request('Build a bounce test with zero restitution', {
+    modelEdit: { scene: initial },
+  });
+  expect(caught.json().scene).toEqual(catchIt.json().scene);
+  const disable = await request('Disable impacts', { modelBase: caught.json().scene });
+  expect(disable.json().modelProposal.scene).toEqual({ ...initial, parts: scene.parts });
+  const bad = await request('Set restitution to 1.2', { modelEdit: { scene } });
+  expect(bad.statusCode).toBe(400);
+});
+
+it('keeps cantilever deformation queries separate from changing the model or drawing a process', async () => {
+  const { app } = setup();
+  const ask = (prompt: string, data: object) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/boards/generate',
+      payload: { agent: 'demo', prompt, ...data },
+    });
+  const blank = { version: 1, parts: [] };
+  const prompt = 'Build a cantilever';
+  const initial = await ask(prompt, { modelBase: blank });
+  const proposal = initial.json().modelProposal;
+  expect(proposal).toMatchObject({
+    actions: { analyze: true },
+    scene: {
+      parts: [
+        {
+          name: 'Cantilever',
+          material: 'aluminum',
+          size: [200, 20, 10],
+          elasticity: { axis: 'X', modulus: 69, fixed: 'negative' },
+          load: { force: [0, -10, 0], offset: [100, 0, 0] },
+        },
+      ],
+    },
+  });
+  const built = await ask(prompt, { modelEdit: { scene: blank } });
+  expect(built.json()).toEqual(proposal);
+  const { scene } = proposal;
+  const result = await ask('Show tip deflection and stress', { modelBase: scene });
+  expect(result.json().modelProposal).toMatchObject({ scene, actions: { analyze: true } });
+  const cleared = await ask('Clear elasticity', {
+    modelEdit: { scene, selected: scene.parts[0].id },
+  });
+  expect(cleared.json().scene.parts[0]).not.toHaveProperty('elasticity');
+  expect(cleared.json().scene.parts[0].load).toEqual(scene.parts[0].load);
+  const diagram = await ask('Build a flowchart about an email bounce test', { modelBase: blank });
+  expect(diagram.json().modelProposal).toBeUndefined();
+  expect(diagram.json().nodes.length).toBeGreaterThan(0);
+});
+
+it('repairs a proposal omitting the requested restitution and includes impact rules in resumed Chat', async () => {
+  const cube = {
+    ...modelPart('block', 'box', 0),
+    position: [0, 300, 0],
+    material: 'steel',
+    joint: {
+      kind: 'slider',
+      axis: 'Y',
+      responsive: true,
+      pivot: [0, 0, 0],
+      travel: 400,
+      period: 2,
+    },
+  };
+  const modelEdits = {
+    remove: [],
+    upsert: [cube, modelPart('pad', 'box', 0)],
+    actions: { analyze: true },
+  };
+  const answer = {
+    title: 'Bounce',
+    description: 'Cube rebounding on a pad',
+    nodes: [],
+    edges: [],
+    reply: 'Preview the rebound.',
+  };
+  const { app, complete } = setup(
+    { ...answer, modelEdits },
+    { ...answer, modelEdits: { ...modelEdits, restitution: 0.7 } },
+  );
+  const result = await app.inject({
+    method: 'POST',
+    url: '/v1/boards/generate',
+    payload: {
+      thread: THREAD,
+      agent: 'codex',
+      prompt: 'Model a cube bouncing on a pad with restitution 0.7.',
+      modelBase: { version: 1, parts: [] },
+    },
+  });
+  expect(complete).toHaveBeenCalledTimes(2);
+  expect(sent(complete).session?.resumeSystem).toContain('restitution');
+  expect(sent(complete).session?.resumeSystem).toContain('elasticity');
+  expect(sent(complete, 1).user).toContain('restitution');
+  expect(result.json().modelProposal.scene.restitution).toBe(0.7);
+
+  const modelBase = result.json().modelProposal.scene;
+  const followup = setup({
+    ...answer,
+    modelEdits: { remove: [], upsert: [], actions: { analyze: true } },
+  });
+  const inspect = await followup.app.inject({
+    method: 'POST',
+    url: '/v1/boards/generate',
+    payload: {
+      agent: 'grok',
+      settings: { model: 'grok-4.7', effort: 'low', connection: 'cli' },
+      thread: THREAD,
+      prompt: 'Check whether this model has restitution 0.5. Do not change it.',
+      modelBase,
+    },
+  });
+  expect(followup.complete).toHaveBeenCalledTimes(1);
+  expect(inspect.json().modelProposal.scene).toEqual(modelBase);
+  const { system, user } = sent(followup.complete);
+  expect(JSON.stringify(system + '\n\n' + user).length).toBeLessThan(30000);
+});

@@ -310,3 +310,33 @@ it('repairs a spring that would ignore an explicitly requested unloaded equilibr
   expect(response.json().scene.parts[0].joint.responsive).toBe(true);
   expect(complete).toHaveBeenCalledTimes(2);
 });
+
+it('requests a fixed end and a modulus when a cantilever proposal omits requested deflection', async () => {
+  const complete = vi.fn(async (request: LLMRequest) =>
+    JSON.stringify({
+      reply: 'Check the loaded bar.',
+      remove: [],
+      actions: { analyze: true },
+      upsert: [
+        {
+          ...modelPart('beam', 'box', 4),
+          size: [200, 20, 10],
+          material: 'aluminum',
+          load: { force: [0, -10, 0], offset: [100, 0, 0] },
+          ...(request.user.includes('elasticity') && {
+            elasticity: { axis: 'X', modulus: 69, fixed: 'negative' },
+          }),
+        },
+      ],
+    }),
+  );
+  const result = await run(complete, 'Build an aluminum cantilever and show its deflection.');
+  expect(result.statusCode).toBe(200);
+  expect(complete).toHaveBeenCalledTimes(2);
+  expect(complete.mock.calls[0]![0].system).toContain('GPa');
+  expect(result.json().scene.parts[1].elasticity).toEqual({
+    axis: 'X',
+    modulus: 69,
+    fixed: 'negative',
+  });
+});

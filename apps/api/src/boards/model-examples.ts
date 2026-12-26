@@ -1,3 +1,4 @@
+import { changeRestitution, restitutionValue } from './model-intent.js';
 import { exampleTown } from './town-example.js';
 import {
   MODEL_DENSITIES,
@@ -79,8 +80,39 @@ function bracket(id: string, material: ModelPart['material'], motion?: Joint['ki
   ];
 }
 
-export function dropTest(prompt: string) {
-  return /\b(?:build|make|create|add)\b.*\bdrop test\b/i.test(prompt);
+const disableImpacts = /\b(?:disable|clear|remove|turn off) (?:the )?impacts?\b/i;
+const analysis =
+  /\b(?:impacts?|impulses?|restitution|load transfer|stress|strain|deformation|deflection|bending)\b/i;
+
+// Shared by Demo Chat and Model. An explanation still belongs on the 2D canvas.
+export function mechanismExample(text: string, scene: Edit['scene']) {
+  const prompt = text.toLowerCase().replace(/\b(?:no|without) (?:a |any )?flow ?chart\b/g, '');
+  if (/\b(flow ?chart|explain|2d|diagram of)\b/.test(prompt)) return;
+  if (/\b(build|make|create|add)\b/.test(prompt)) {
+    if (/\bbounce test\b/.test(prompt)) return 'Bounce test';
+    if (/\bdrop test\b/.test(prompt)) return 'Drop test';
+    if (/\bcantilever\b/.test(prompt)) return 'Cantilever';
+    if (/\bhinged bracket\b/.test(prompt)) return 'Hinged bracket';
+  }
+  if (
+    scene.parts.length &&
+    (disableImpacts.test(prompt) ||
+      changeRestitution.test(prompt) ||
+      (analysis.test(prompt) && /\b(show|check|inspect|calculate|measure)\b/.test(prompt)))
+  )
+    return 'Physics';
+}
+
+function cantilever(id: string): ModelPart {
+  return {
+    ...modelPart(id, 'box', 0),
+    name: 'Cantilever',
+    material: 'aluminum',
+    size: [200, 20, 10],
+    position: [0, 0, 0],
+    elasticity: { axis: 'X', fixed: 'negative', modulus: 69 },
+    load: { force: [0, -10, 0], offset: [100, 0, 0] },
+  };
 }
 
 function dropParts(id: string): ModelPart[] {
@@ -118,6 +150,7 @@ export function exampleEdits(text: string, { scene, selected, attached }: Edit):
   if (town) return town;
   const { parts } = scene;
   const prompt = text.toLowerCase();
+  const example = !attached && mechanismExample(prompt, scene);
   const part = parts.find((p) => p.id === selected);
   const material = (Object.keys(MODEL_DENSITIES) as Array<keyof typeof MODEL_DENSITIES>).find(
     (name) => prompt.split(/\W+/).includes(name.toLowerCase()),
@@ -130,10 +163,16 @@ export function exampleEdits(text: string, { scene, selected, attached }: Edit):
     actions.inspect = part && /selected|this part/.test(prompt) ? { part: part.id } : {};
   if (/distance/.test(prompt) && part)
     actions.inspect = { part: part.id, distanceTo: secondSolid(parts, part).id };
-  if (/collision|contact|interference|torque|reaction|\bloads?\b|\bforces?\b|physics/.test(prompt))
+  if (
+    example === 'Bounce test' ||
+    example === 'Drop test' ||
+    analysis.test(prompt) ||
+    /collision|contact|interference|torque|reaction|\bloads?\b|\bforces?\b|physics/.test(prompt)
+  )
     actions.analyze = true;
-  if (/simulat/.test(prompt) || (actions.analyze && /\d\s*s\b/.test(prompt)))
-    actions.simulateAt = Number(prompt.match(/(\d+(?:\.\d+)?)\s*s\b/)?.[1] ?? 1);
+  const seconds = prompt.match(/(\d+(?:\.\d+)?)\s*(?:s|seconds?)\b/)?.[1];
+  if (/simulat/.test(prompt) || (actions.analyze && seconds))
+    actions.simulateAt = Number(seconds ?? 1);
   if (/explode/.test(prompt)) actions.explode = Number(prompt.match(/(\d+)%/)?.[1] ?? 60);
   const edits: ModelEdits = {
     reply: 'Review the model at rest and the requested results.',
@@ -142,6 +181,18 @@ export function exampleEdits(text: string, { scene, selected, attached }: Edit):
   };
   const query = Object.keys(actions).length > 0;
   if (query) edits.actions = actions;
+  if (example === 'Physics') {
+    if (disableImpacts.test(prompt)) {
+      edits.disableImpacts = true;
+      edits.reply = 'Keep contact detection and turn off impact response.';
+    } else if (changeRestitution.test(prompt)) {
+      const coefficient = restitutionValue(prompt);
+      if (coefficient === undefined) throw new Error('Specify the coefficient of restitution.');
+      edits.restitution = coefficient;
+      edits.reply = 'Set the coefficient of restitution to ' + coefficient + '.';
+    } else edits.reply = 'Inspect the current model in Physics.';
+    return edits;
+  }
   const build = /\b(build|create|make|add)\b/.test(prompt);
   // A measurement may name a material, joint or color without requesting a change.
   if (
@@ -174,6 +225,7 @@ export function exampleEdits(text: string, { scene, selected, attached }: Edit):
     if (
       field === 'joint' ||
       field === 'load' ||
+      field === 'elasticity' ||
       field === 'link' ||
       field === 'operation' ||
       field === 'assembly' ||
@@ -187,11 +239,22 @@ export function exampleEdits(text: string, { scene, selected, attached }: Edit):
     } else throw new Error('Specify the selected part or the property to clear.');
     return edits;
   }
-  if (!attached && dropTest(prompt)) {
+  if (example === 'Bounce test' || example === 'Drop test') {
     edits.upsert = dropParts(id);
     edits.actions = { simulateAt: 0.1, ...actions, analyze: true };
+    const coefficient = restitutionValue(prompt) ?? (example === 'Bounce test' ? 0.6 : undefined);
+    if (coefficient !== undefined) edits.restitution = coefficient;
+    const active = coefficient ?? scene.restitution;
     edits.reply =
-      'The steel cube drops under scene gravity and a 10 N downward force. Scan motion to find its first contact with the pad. Contact does not stop the simulation.';
+      'The steel cube drops under scene gravity and a 10 N downward force. ' +
+      (active === undefined
+        ? 'Scan motion to find its first contact with the pad. Contact does not stop the simulation.'
+        : 'Inspect the impulse on the pad with restitution ' + active + '.');
+  } else if (example === 'Cantilever') {
+    edits.upsert = [cantilever(id)];
+    edits.actions = { ...actions, analyze: true };
+    edits.reply =
+      'A 200 × 20 × 10 mm aluminum bar with its left end fixed carries a 10 N downward tip load. Inspect bending with a 69 GPa modulus.';
   } else if (move && part?.assembly) {
     const delta: Vector3 = [0, 0, 0];
     delta['xyz'.indexOf(move[2]!)] = Number(move[1]);

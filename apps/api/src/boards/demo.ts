@@ -16,7 +16,7 @@ import {
   boundChatMemory,
   applySketchEdits,
 } from '@opsis/schema';
-import { dropTest, exampleEdits } from './model-examples.js';
+import { exampleEdits, mechanismExample } from './model-examples.js';
 import { outcome, type AgentWork } from './transport.js';
 
 /**
@@ -145,24 +145,26 @@ function demoFocusEdits(input: BoardRequest): FocusEdits | null {
 }
 
 export async function demoBoard(input: BoardRequest, context: Parameters<AgentWork>[0]) {
-  const drop = dropTest(input.prompt);
   const town = input.modelBase && exampleTown(input.prompt, input.modelBase);
-  if (
-    input.modelBase &&
-    (town || drop || /\b(?:build|make|create|add)\b.*\bhinged bracket\b/i.test(input.prompt))
-  ) {
+  const name = town
+    ? 'Miniature town'
+    : input.modelBase && mechanismExample(input.prompt, input.modelBase);
+  if (input.modelBase && name) {
     try {
       const modelProposal = proposeModel(
         input.modelBase,
         town ?? exampleEdits(input.prompt, { scene: input.modelBase }),
       );
       return outcome(200, {
-        title: town ? 'Miniature town' : drop ? 'Drop test' : 'Hinged bracket',
-        description: town
-          ? 'A procedural grid of streets and buildings.'
-          : drop
-            ? 'A steel cube falling toward a pine pad.'
-            : 'A plate with a bore pivots on its left edge.',
+        title: name,
+        description: {
+          'Miniature town': 'A procedural grid of streets and buildings.',
+          'Hinged bracket': 'A plate with a bore pivots on its left edge.',
+          'Drop test': 'A steel cube falling toward a pine pad.',
+          'Bounce test': 'A steel cube meets a pine pad with impact response.',
+          Cantilever: 'An aluminum beam with a fixed left end and a load at its tip.',
+          Physics: 'Loads and contacts on the current model.',
+        }[name],
         modelProposal,
         turn: demoTurn(input, modelProposal.reply),
       });

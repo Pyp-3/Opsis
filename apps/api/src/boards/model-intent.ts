@@ -88,3 +88,49 @@ export function springProblem(prompt: string, before: ModelScene, after: ModelSc
       ' for motion under load from the unloaded spring equilibrium.'
     );
 }
+
+export const changeRestitution =
+  /\b(?:set|change|adjust) (?:the )?(?:coefficient of )?restitution\b/i;
+
+// Read a coefficient only when the reader attaches a value to the property.
+// In particular, a requested sample time is not a coefficient.
+export function restitutionValue(prompt: string) {
+  const value =
+    prompt.match(
+      /\brestitution\s*(?:(?:of|is|to|=|:)\s*)?([+-]?(?:\d+(?:\.\d+)?|\.\d+)|zero)\b(?!\.\d|\s*(?:%|s\b|seconds?\b))/i,
+    )?.[1] ?? prompt.match(/(?:^|\s)([+-]?(?:\d+(?:\.\d+)?|\.\d+)|zero)\s+restitution\b/i)?.[1];
+  if (value) return value.toLowerCase() === 'zero' ? 0 : Number(value);
+}
+
+// An otherwise valid proposal can silently leave a requested physical effect
+// turned off. Only repair explicit edits; an inspection must never add parts.
+export function physicsProblem(prompt: string, before: ModelScene, after: ModelScene) {
+  const added = after.parts.filter((p) => !before.parts.some((old) => old.id === p.id));
+  if (!added.length && !changeRestitution.test(prompt)) return;
+  const coefficient = restitutionValue(prompt);
+  if (
+    coefficient !== undefined &&
+    coefficient >= 0 &&
+    coefficient <= 1 &&
+    after.restitution !== coefficient
+  )
+    return (
+      'Set restitution to ' + coefficient + ' at the edit root for the requested impact response.'
+    );
+  if (
+    !added.length ||
+    /\b(no|without|disable|ignore|omit)\s+(?:a |any )?(?:bounce|rebound|impact|deformation|bending|deflection|strain)/i.test(
+      prompt,
+    )
+  )
+    return;
+  if (/\b(bounce|bouncing|rebound)\b/i.test(prompt) && after.restitution === undefined)
+    return 'Enable the requested bounce with restitution at the edit root and a responsive slider.';
+  if (
+    /\bcantilever\b/i.test(prompt) &&
+    /\b(deflection|deformation|strain|bending)\b/i.test(prompt) &&
+    !after.parts.some((p) => p.elasticity) &&
+    added.some((p) => p.shape === 'box' && !p.joint && !p.operation)
+  )
+    return 'Specify elasticity on the cantilever, including axis, fixed end and modulus in GPa.';
+}
