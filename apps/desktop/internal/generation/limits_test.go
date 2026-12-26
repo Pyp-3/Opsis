@@ -24,7 +24,7 @@ func (f *limitRunner) Run(_ context.Context, request harness.Request, _ func(str
 	codex := strings.Contains(filepath.Base(request.Executable), "codex")
 	if len(request.Args) == 1 && request.Args[0] == "--version" {
 		if codex {
-			return "codex-cli 0.159.0", nil
+			return "codex-cli 0.180.0", nil
 		}
 		return "2.1.296 (Claude Code)", nil
 	}

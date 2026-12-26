@@ -261,7 +261,7 @@ describe('2D board API', () => {
       throw new Error('unsupported version accepted');
     });
     const expected =
-      'Unsupported Codex CLI 0.163.4. Supported versions are 0.156.x, 0.157.x, 0.159.x, 0.162.x.';
+      'Unsupported Codex CLI 0.163.4. Supported versions are 0.156.x, 0.157.x, 0.159.x, 0.162.x, 0.180.x.';
     const agents = (await app.inject('/v1/agents')).json();
     expect(agents.find((item: { id: string }) => item.id === 'codex')).toEqual({
       id: 'codex',

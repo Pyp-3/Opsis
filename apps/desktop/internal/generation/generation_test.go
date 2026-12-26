@@ -289,7 +289,7 @@ func TestUnsupportedCodexVersion(t *testing.T) {
 	t.Setenv("OPSIS_CLAUDE_BIN", file+".missing")
 	engine := engineFor(t, unsupportedRunner{t})
 	agents, err := engine.Agents(context.Background())
-	const want = "Unsupported Codex CLI 0.163.4. Supported versions are 0.156.x, 0.157.x, 0.159.x, 0.162.x."
+	const want = "Unsupported Codex CLI 0.163.4. Supported versions are 0.156.x, 0.157.x, 0.159.x, 0.162.x, 0.180.x."
 	if err != nil || !strings.Contains(string(agents), want) || strings.Contains(string(agents), "private-output") {
 		t.Fatalf("readiness: %s %v", agents, err)
 	}

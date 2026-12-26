@@ -19,7 +19,7 @@ func (r *catalogueRunner) Run(_ context.Context, req harness.Request, _ func(str
 	codex := strings.Contains(req.Executable, "codex")
 	if req.Args[0] == "--version" {
 		if codex {
-			return "codex-cli 0.162.0", nil
+			return "codex-cli 0.180.0", nil
 		}
 		return "2.1.290 (Claude Code)", nil
 	}

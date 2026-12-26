@@ -1,7 +1,7 @@
 import { HarnessError } from './errors.js';
 import type { HarnessProvider } from './types.js';
 
-const CODEX_SERIES = [156, 157, 159, 162];
+const CODEX_SERIES = [156, 157, 159, 162, 180];
 
 export class UnsupportedCodexVersion extends HarnessError {
   readonly detail: string;

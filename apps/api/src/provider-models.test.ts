@@ -66,7 +66,7 @@ it.each(['claude', 'codex'] as const)(
         if (req.args[0] === '--version')
           return {
             exitCode: 0,
-            stdout: provider === 'codex' ? 'codex-cli 0.162.0' : '2.1.290 (Claude Code)',
+            stdout: provider === 'codex' ? 'codex-cli 0.180.0' : '2.1.290 (Claude Code)',
           };
         if (provider === 'codex') {
           expect(

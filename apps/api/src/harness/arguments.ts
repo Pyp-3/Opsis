@@ -138,6 +138,9 @@ export function harnessArguments(
         : [
             '--ignore-user-config',
             '--ignore-rules',
+            // Codex 0.180 ignores the top-level approval flag in exec and exec resume.
+            '--config',
+            'approval_policy="never"',
             ...(resume
               ? ['--config', 'sandbox_mode="read-only"', '--skip-git-repo-check']
               : ['--sandbox', 'read-only', '--skip-git-repo-check', '--color', 'never']),

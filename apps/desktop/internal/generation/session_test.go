@@ -22,7 +22,7 @@ type sessionRunner struct {
 
 func (r *sessionRunner) Run(_ context.Context, request harness.Request, _ func(string)) (string, error) {
 	if len(request.Args) == 1 && request.Args[0] == "--version" {
-		return "codex-cli 0.159.0", nil
+		return "codex-cli 0.180.0", nil
 	}
 	r.runs = append(r.runs, request)
 	message, _ := json.Marshal(map[string]any{"type": "item.completed", "item": map[string]string{"type": "agent_message", "text": r.graph}})
@@ -60,6 +60,11 @@ func TestChatThreadsResumeTheirCodexSessionPerAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	first, second := runner.runs[0], runner.runs[1]
+	for _, run := range []harness.Request{first, second} {
+		if !strings.Contains(strings.Join(run.Args, " "), `--config approval_policy="never"`) {
+			t.Fatalf("missing non-interactive approval policy: %v", run.Args)
+		}
+	}
 	if first.Directory != directory || second.Directory != directory {
 		t.Fatalf("session directory not stable: %s %s", first.Directory, second.Directory)
 	}

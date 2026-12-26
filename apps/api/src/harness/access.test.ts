@@ -37,6 +37,7 @@ describe('agent access and fast mode', () => {
       expect.arrayContaining(['--ask-for-approval', 'never', '--sandbox', 'read-only']),
     );
     expect(restricted).toEqual(expect.arrayContaining(['--ignore-user-config', '--ignore-rules']));
+    expect(restricted).toContain('approval_policy="never"');
 
     for (const resume of [false, true]) {
       const full = harnessArguments(
@@ -46,6 +47,7 @@ describe('agent access and fast mode', () => {
       expect(full).toContain('--dangerously-bypass-approvals-and-sandbox');
       for (const flag of [
         '--ask-for-approval',
+        'approval_policy="never"',
         '--sandbox',
         'sandbox_mode="read-only"',
         '--ignore-user-config',

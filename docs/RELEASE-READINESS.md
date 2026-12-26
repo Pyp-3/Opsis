@@ -73,10 +73,10 @@ chunk-warning threshold so future regressions remain visible.
 CI starts from checkout and `pnpm install --frozen-lockfile`. It explicitly verifies
 native SQLite write/read/WAL/integrity behavior using `scripts/verify-install.mjs`
 and checks recorded CLI compatibility without account access or paid requests.
-Accepted versions remain in `apps/api/src/harness/version.ts`: Claude 2.1.x,
-Codex 0.156.x/0.157.x/0.159.x and the existing internal agy 1.2.x adapter. The latter
-is not an exposed application provider. New versions require reviewed fixtures;
-these checks are not a live-provider entitlement or end-to-end availability test.
+Both hosts use [the shared version check](../apps/api/src/harness/version.ts).
+See [provider connections](PROVIDERS.md#installed-command-line-tools) for the
+accepted series. New versions require reviewed fixtures. These checks cannot
+verify account entitlement or live provider availability.
 
 The quality gate includes Rust checks/tests, TypeScript/lint, unit/API/schema tests,
 headless browser scenarios, native vet/race tests, packaged API browser parity,

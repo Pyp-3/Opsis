@@ -60,14 +60,15 @@ Antigravity's command is `agy`, with override `OPSIS_ANTIGRAVITY_BIN`.
 Shell scripts are never executed as launchers; existing Claude/Codex npm wrappers
 resolve their known package entry point.
 
-| CLI         | Accepted versions                  | Integration                                                                                                       |
-| ----------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Claude Code | 2.1.x                              | Existing isolated headless integration; chat threads resume a saved session                                       |
-| Codex       | 0.156.x, 0.157.x, 0.159.x, 0.162.x | Existing read-only integration, ephemeral except for chat threads' resumed sessions                               |
-| Kimi Code   | 1.52.x                             | Print mode, custom agent with no tools, explicit empty MCP configuration, one step and no provider retries        |
-| Grok Build  | 1.0.46                             | Headless plain JSON answer, empty tools, no subagents/memory/search, one turn                                     |
-| Antigravity | 1.3.0                              | Streaming JSON input/result envelopes, isolated settings/home, deny rules for file, shell, web and MCP operations |
+| CLI         | Accepted versions                           | Integration                                                                                                       |
+| ----------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Claude Code | 2.1.x                                       | Existing isolated headless integration; chat threads resume a saved session                                       |
+| Codex       | 0.156.x, 0.157.x, 0.159.x, 0.162.x, 0.180.x | Read-only by default, ephemeral except for chat threads' resumed sessions                                         |
+| Kimi Code   | 1.52.x                                      | Print mode, custom agent with no tools, explicit empty MCP configuration, one step and no provider retries        |
+| Grok Build  | 1.0.46                                      | Headless plain JSON answer, empty tools, no subagents/memory/search, one turn                                     |
+| Antigravity | 1.3.0                                       | Streaming JSON input/result envelopes, isolated settings/home, deny rules for file, shell, web and MCP operations |
 
+Opsis looks for the `codex` executable. Its version banner can say `codex-cli`.
 If the Codex version check recognizes an unsupported numeric version, Opsis shows
 the detected version and accepted series. Before adding a series, verify the command
 flags, restricted execution, output schema, attachments, fresh and resumed sessions,
@@ -116,7 +117,9 @@ integration described above. With **Full access** in Model settings, Claude Code
 --disable-slash-commands --strict-mcp-config --permission-prompts none`, so it loads the user's
 settings, CLAUDE.md, skills, plugins and MCP servers; Codex runs with
 `--dangerously-bypass-approvals-and-sandbox` and its own configuration and rules, instead of
-`--ask-for-approval never --sandbox read-only --ignore-user-config --ignore-rules`. The answer is
+`--ask-for-approval never --sandbox read-only --ignore-user-config --ignore-rules`.
+Restricted runs also set `approval_policy="never"` directly on `exec` and `exec resume`
+because Codex 0.180.0 ignores the top-level approval flag there. The answer is
 still the structured JSON, validated and reviewed as usual, and the instructions tell the agent
 not to edit boards through MCP during the turn. Requests may then run for ten minutes rather
 than three. **Fast mode** adds `--settings '{"fastMode":true}'` (Claude) or

@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { it, expect } from 'vitest';
 import { parseVersion } from './version';
 import { extractHarnessResult } from './envelope';
+import { progressReader } from './progress';
+import { sessionIdFrom } from './sessions';
 import { listenHost } from '../listen-host';
 import { buildApp } from '../app';
 it('keeps supported CLI versions and recorded output contracts explicit without live calls', () => {
@@ -22,6 +24,28 @@ it('keeps supported CLI versions and recorded output contracts explicit without 
   for (const version of ['0.157.0', '0.159.0', '0.162.1'])
     expect(parseVersion('codex', version)).toBe(version);
 });
+
+it('reads a Codex 0.180 turn, including its session, final answer and usage', () => {
+  expect(parseVersion('codex', 'codex-cli 0.180.0\n')).toBe('0.180.0');
+  const stdout = readFileSync(new URL('./fixtures/codex-0.180.0.jsonl', import.meta.url), 'utf8');
+  expect(sessionIdFrom('codex', stdout)).toBe('00000000-0000-4000-8000-000000000180');
+  expect(JSON.parse(extractHarnessResult('codex', stdout))).toEqual({ answer: 'codex fixture' });
+  expect(stdout.trim().split('\n').flatMap(progressReader('codex'))).toEqual([
+    { type: 'phase', phase: 'thinking' },
+    { type: 'phase', phase: 'drafting' },
+    {
+      type: 'usage',
+      usage: {
+        inputTokens: 128,
+        cachedInputTokens: 32,
+        cacheWriteTokens: 16,
+        outputTokens: 18,
+        estimatedCostUSD: null,
+      },
+    },
+  ]);
+});
+
 it('keeps network hosting gated and returns defensive API headers', async () => {
   expect(listenHost()).toBe('127.0.0.1');
   expect(listenHost('::1')).toBe('::1');

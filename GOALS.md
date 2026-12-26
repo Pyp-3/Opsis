@@ -1,8 +1,31 @@
 # Opsis goals
 
-Last reviewed: 2026-12-26.
+Last reviewed: 2026-12-27.
 
 ## Current delivery
+
+**Codex provider (2026-12-27).** Both hosts rejected the installed `codex`
+0.180.0 before generation, model discovery and subscription checks. The shared
+version check now accepts [0.180.x](docs/PROVIDERS.md#installed-command-line-tools)
+alongside the earlier series. In isolated sessions 0.180.0 recorded `on-request`
+despite the global approval flag. Restricted turns now set `approval_policy`
+directly on `exec` and `exec resume` to keep approvals off and the sandbox
+read-only. Full access and saved provider settings are unchanged.
+
+Both Linux hosts passed the configuration check with `/usr/bin/codex` and ran
+0.180.0 against a local mock. Checks covered structured output, an image,
+fresh, resumed and ephemeral turns, effort changes, usage, cancellation and
+failure without retry. A sanitized fixture captures the session, progress,
+answer and cache counts. Model and limit checks used fake replies and the
+local app-server schema. A separate 0.162.0 comparison ignored the mock
+override and received HTTP 401 with an empty profile. No paid model calls
+were made. Live account access remains unverified.
+
+Linux passed lint, typecheck, Rust checks and 26 tests, 862 Vitest tests,
+19 release checks, Go vet and eight race-tested packages, desktop build,
+native integration, 30 hidden WebView checks and 125 browser cases per host.
+A speech timing failure passed on isolated and full reruns. The desktop
+browser suite ran separately to limit memory use.
 
 **Animated drawings and impact response (2026-12-26).** Chat and the drawing
 tools now author [2D keyframes](docs/USER-GUIDE.md#animate-a-drawing) for Play.
