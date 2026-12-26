@@ -376,3 +376,45 @@ demo diagrams and fake CLI runners. No live account is needed.
   long list of boxes. Chat and Model now propose a reviewed town patch.
   Simulation stays off unless requested. Demo uses a small vocabulary and can
   misread phrasing. A regression covers “one box per block” with no flowchart.
+
+## Model inspection and proposal decisions (2026-12-26)
+
+- **Mass and cuts.** A thin, off-center remainder put its calculated centroid
+  outside the material. Following the numerical stability concerns in
+  [Mirtich's mass properties work](https://people.eecs.berkeley.edu/~jfc/mirtich/massProps.html),
+  we center signed tetrahedra on the remaining bounds. This keeps existing
+  faceted measurements consistent with CAD files. Analytic primitive formulas
+  would disagree with cut or imported geometry. Estimates still depend on mesh resolution.
+- **Round trips.** General clipping made a concentric wheel and shaft exceed
+  the 1,024-triangle import limit. Joining matching cylinder rims directly
+  brought the sample from 1,334 to 384 triangles. Oblique or partial bores
+  still need clipping. Raising the limit would increase history and import costs.
+- **Visibility.** The renderer interpolates light across curved surfaces while
+  retaining sharp caps. [Supersampling](https://learn.microsoft.com/en-us/windows/win32/direct3d11/d3d10-graphics-programming-guide-rasterizer-stage-rules)
+  is bounded to two million pixels so large screens can get fewer samples.
+  Refining the displayed surface separately keeps file sizes stable. For lines,
+  stitching cut surfaces before [filtering flat edges](https://threejs.org/docs/pages/EdgesGeometry.html)
+  removed 148 false segments in the drilled plate test. Caching edges and
+  deferring the depth pass to a click saves work during orbit. Picking can
+  still cost a full render.
+- **Camera and pivots.** A 0.01 mm cube nearly disappeared at fit, an offset
+  motor stretched a 100 mm view to 10,050 mm and an exploded rotor orbited its
+  old center. The camera fits projected bounds, ignoring displacement along
+  the rotation axis, and the preview translates each pivot with its part.
+  Continuous fitting to the current pose would hide travel. Zoom keeps the
+  point under the cursor or [pinch midpoint](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events/Pinch_zoom_gestures)
+  in place. The zoom cap can limit inspection of a tiny part in a large assembly.
+- **Agent checks.** Live proposals included a perpendicular hinge, a rotated
+  bore, a motor on the shaft and a shaft too wide for its bore. Chat and Model
+  now supply evaluated sizes and use shared XYZ rotation math for feedback.
+  A [separating axis](https://www.geometrictools.com/Documentation/MethodOfSeparatingAxes.pdf)
+  can prove two part envelopes are disjoint. Overlap alone cannot certify a cut.
+  Only narrowly recognized English constraints on new parts get the extra axis
+  checks. Feedback uses the existing single repair to avoid silently changing
+  the design. Manual edits and existing separations remain possible.
+- **Generation and demo.** A browser test reproduced Stop resubmitting the
+  prompt as its button changed back to Submit. Cancelling the click default
+  prevents a second request without a timer. Elapsed time remains visible
+  when a provider sends no progress. In the offline demo, “no traffic or data
+  packets” left four packets per tick. Normalizing that phrase preserves the
+  small example vocabulary. More complex wording still needs a provider.

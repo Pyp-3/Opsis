@@ -96,9 +96,17 @@ to change the thickness of all eight. See **Info** for the design notes.
 ## 1. Create and inspect parts
 
 Add a box, cylinder or sphere. Drag the background to orbit, Shift-drag or
-middle-drag to pan and scroll to zoom. Use **Front**, **Side**, **Top** or **Fit model**
-for a reference view. Click a visible surface or select its name in **Parts**.
-Use the parts list for hidden or overlapping pieces.
+middle-drag to pan and scroll to zoom toward the pointer. On a touchscreen,
+drag one finger to orbit or use two fingers to pan and pinch. Choose **Iso** for
+an isometric view, **Front**, **Side** or **Top** for a straight view, or **Fit
+model** to reset. With the viewport focused, use the arrows to orbit, Shift and
+arrows to pan, + and − to zoom and Home to reset.
+
+Click a surface or choose its name in **Parts**, including for overlapping pieces.
+With multiple visible solids or a town, **Frame selected part** centers the
+selection at the current angle. Camera changes stay local. Shading uses extra
+samples on curved surfaces. The measurements and exported files use the same
+faceted geometry regardless of the zoom level.
 
 Edit the name, color, dimensions, center and rotation in the inspector. Confirm a
 number with Enter or leave its field. Coordinates use millimetres, with Y pointing
@@ -134,7 +142,22 @@ For free-form requests, choose a configured provider and check its displayed
 model and access level. Opsis sends the prompt, model description, selected
 part ID, attachment ID if present, and up to 12 recent messages from this
 Model session. Part names, including the staged file name, and dimensions
-are visible to the provider. Mesh vertices, faces and file bytes stay local.
+are visible to the provider. Linked dimensions include their evaluated values.
+Mesh vertices, faces and file bytes stay local. The status shows elapsed time
+and the stage reported by the agent. **Stop** keeps the prompt available for editing.
+
+For an assembly with moving parts, try this with a connected provider.
+
+> Make a steel shaft 160 mm long and 20 mm in diameter along X. Center an
+> aluminium wheel on it, 60 mm in diameter and 15 mm wide, with a 20 mm axial
+> bore. Rotate the wheel around the shaft once per second. Show the combined
+> mass and preview at 0.25 s, 50% exploded.
+
+Check the wheel carries the motor, the shaft stays still and the bore lines
+up. The wheel and shaft are visible. The cutter stays in the parts list.
+Opsis can ask for one correction if a cutter clearly misses its target or a
+new joint contradicts a recognized edge or shaft direction. This check cannot
+prove a close fit, detect every collision or interpret every description.
 
 The assistant can propose all the operations in sections 3–6 within the same
 limits as the inspector. For example, ask it to **Extrude a trapezoidal plate,

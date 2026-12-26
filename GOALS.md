@@ -4,6 +4,23 @@ Last reviewed: 2026-12-26.
 
 ## Current delivery
 
+**3D inspection and generation (2026-12-26).** [Camera controls](docs/MODELS-3D.md#1-create-and-inspect-parts)
+now support pinch, pointer zoom, keyboard navigation and framing a part.
+Regressions reproduced false cut edges, unstable thin remnants, displaced
+pivots, an oversized wheel export and Stop submitting twice. The renderer and
+both proposal paths share rotation math. Live Claude and Codex runs caught
+misaligned axes and a motor assigned to the shaft. Both produced the same
+trapezoidal hinge mass (0.213893 kg) and linked widths after correction.
+[Decisions and limits](docs/REFACTORING.md#model-inspection-and-proposal-decisions-2026-12-26)
+cover faceted estimates and conservative geometry checks.
+
+Linux passed lint, typecheck, Rust checks and 26 tests, 785 Vitest tests on
+Node 26, desktop vet, seven Go packages under the race detector, the packaged
+build, integration and 30 hidden WebView checks. All 117 browser cases passed
+on each host. Five imported models survived reload. The rapid import run hit
+HTTP 429 once. The town passed separately at the default limit. Live checks
+stayed outside the repository and used a temporary supported Codex 0.162.0.
+
 **Wireframe towns (2026-12-26).** A request for a simple street grid previously
 required manually building solids and hit the 64-part limit. The Model editor
 and both Chat paths now accept [a seeded town](docs/MODELS-3D.md#build-a-wireframe-town).
