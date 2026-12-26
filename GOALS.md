@@ -4,22 +4,46 @@ Last reviewed: 2026-12-26.
 
 ## Current delivery
 
+**Animated drawings and impact response (2026-12-26).** Chat and the drawing
+tools now author [2D keyframes](docs/USER-GUIDE.md#animate-a-drawing) for Play.
+An animation can stand alone. Seeking, retiming, editing and read-only playback
+survive reload. [3D physics](docs/MODELS-3D.md#replay-impacts) adds optional
+rail impacts, rebound, sustained transfer and small elastic beam estimates.
+The default remains detection only. [Decisions and limits](docs/REFACTORING.md#motion-impact-and-provider-decisions-2026-12-26)
+cover contact assumptions, the solver budget, undeformed exports and retiming.
+
+Live Claude and Codex 0.162.0 on both hosts produced 16 checked physical
+examples and 12 animation examples after corrections. A resumed Codex turn
+sent conflicting replacements and edits. A regression test exposed the
+ambiguous schema. Follow-ups now use individual changes. Cache-write reporting
+is fixed on both hosts. A separate Linux Codex 0.180.0 probe passed image,
+session, schema, usage, cancellation and metadata checks. The supported list
+stays unchanged pending full host verification. No live checks are in the repo.
+
+On desktop, both Claude and Codex preserved every pose when doubling a
+two-second animation. One generated wheel still had six spokes instead of four.
+Linux passed lint, typecheck, engine checks, 26 Rust tests, 860 Vitest tests
+on Node 26, 19 release checks, desktop vet, eight Go race-test packages,
+a fresh build, native integration, 30 hidden WebView checks and 125 browser
+tests per host. Interrupted browser jobs and a guest teardown timeout passed
+on separate full reruns with unchanged timeouts.
+
 **Loads, contact and CI (2026-12-26).** [Physics](docs/MODELS-3D.md#check-forces-and-contact)
 checks assembled parts, seeks first contact and reports rigid-body reactions.
 Gravity and forces persist. Sliders and springs can respond to loads. Live
 Claude and Codex proposals on both hosts matched the drop (0.2327 s), hinge
 (4.318 N·m), spring (−7.876 mm) and shaft checks after correcting an ignored
 spring load. Four live models survived desktop import and reload. Tests and
-provider setup stayed isolated. Impacts, load transfer and deformation remain
-outside the solver. [Decisions](docs/REFACTORING.md#model-physics-and-desktop-packaging-decisions-2026-12-26)
+provider setup stayed isolated. This first pass handled detection and
+independent supports. [Decisions](docs/REFACTORING.md#model-physics-and-desktop-packaging-decisions-2026-12-26)
 cover mesh and scan limits and the Windows system tar crash in CI.
 
 Linux passed lint, typecheck, 26 Rust tests, 802 Vitest tests on Node 26,
 19 release checks, desktop vet, eight Go race-test packages, a fresh build,
 native integration, 30 hidden WebView checks and 120 browser tests per host.
 Interrupted native checks passed on full reruns. The Windows packer passed
-round-trip tests and cross-compilation. Confirm the hosted Windows build
-and macOS runner availability in this delivery’s Actions run.
+round-trip tests and cross-compilation. [Hosted builds passed](https://github.com/Pyp-3/Opsis/actions/runs/51951567293)
+after retrying a macOS runner allocation failure.
 
 **3D inspection and generation (2026-12-26).** [Camera controls](docs/MODELS-3D.md#1-create-and-inspect-parts)
 now support pinch, pointer zoom, keyboard navigation and framing a part.

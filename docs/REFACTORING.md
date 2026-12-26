@@ -471,6 +471,11 @@ demo diagrams and fake CLI runners. No live account is needed.
   use a graph, 3D model or animation would break ordinary diagrams. Ambiguous
   requests still rely on model judgment. Grok's CLI exceeded 30,000 characters
   with both extensions, so it gets one and reuses drawing definitions.
+- **Retiming.** A resumed Codex session emitted both a complete drawing list
+  and a conflicting edit twice. For an animation edit to an existing sketch,
+  the schema now offers only individual changes. Guessing which whole version
+  wins could replace unrelated drawings. The parser still rejects conflicting
+  answers. Redrawing everything on that turn requires explicit removals.
 - **Rail impacts.** The original drop passes through a pad by design. An optional
   restitution setting enables analytic flight intervals and [momentum transfer](https://mechanics.ju.se/Kinetics/ImpulseMomentum.html).
   A per-frame solver would depend on playback speed. A separate sustained
