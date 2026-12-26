@@ -317,3 +317,22 @@ func TestNativeChatCanChooseDrawingOrModelWithoutConcepts(t *testing.T) {
 		t.Fatalf("drawing result: %d %s", result.Status, result.Body)
 	}
 }
+
+func TestNativeChatTown(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "codex"+executableSuffix)
+	if err := os.WriteFile(file, []byte("fake"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OPSIS_CODEX_BIN", file)
+	fake := &fakeRunner{t: t}
+	fake.graph = `{"title":"Grid","description":"A town","nodes":[],"edges":[],"reply":"Preview the town.","modelEdits":{"upsert":[],"remove":[],"town":{"columns":64,"rows":64,"vehicles":80,"packets":4,"crossings":"bridge","capacity":null},"actions":{"simulateAt":6}}}`
+	result := request(t, engineFor(t, fake), map[string]any{"agent": "codex", "prompt": "A town with traffic and network", "modelBase": map[string]any{"version": 1, "parts": []any{}}})
+	if result.Status != 200 || fake.attempts != 1 {
+		t.Fatalf("town result: %d %s", result.Status, result.Body)
+	}
+	for _, want := range []string{`"parts":[]`, `"wireframe":true`, `"columns":64`, `"capacity":2`, `"crossings":"bridge"`, `"simulateAt":6`} {
+		if !strings.Contains(string(result.Body), want) {
+			t.Fatalf("missing %s from %s", want, result.Body)
+		}
+	}
+}

@@ -391,3 +391,82 @@ it('preserves local mesh data on a model follow-up and repairs a conflicting gra
   expect(result.statusCode).toBe(200);
   expect(result.json().modelProposal.scene.parts[0]).toMatchObject({ material: 'steel', mesh });
 });
+
+it('guides town requests to the 3D scene and repairs an out-of-range proposal once', async () => {
+  const answer = {
+    title: 'Town',
+    description: 'Cross-town traffic',
+    nodes: [],
+    edges: [],
+    reply: 'Preview traffic.',
+  };
+  const town = { columns: 40, rows: 30, vehicles: 64, packets: 5, crossings: 'bridge' };
+  const { app, complete } = setup(
+    { ...answer, modelEdits: { remove: [], upsert: [], town: { ...town, vehicles: 300 } } },
+    { ...answer, modelEdits: { remove: [], upsert: [], town } },
+  );
+  const result = await app.inject({
+    method: 'POST',
+    url: '/v1/boards/generate',
+    payload: {
+      agent: 'claude',
+      thread: THREAD,
+      prompt: 'Build a miniature town with 64 cars and a data network',
+      modelBase: { version: 1, parts: [] },
+    },
+  });
+  expect(result.statusCode).toBe(200);
+  expect(result.json().modelProposal.scene).toMatchObject({ parts: [], wireframe: true, town });
+  expect(complete).toHaveBeenCalledTimes(2);
+  expect(sent(complete).system).toContain('modelEdits.town');
+  expect(sent(complete).session?.resumeSystem).toContain('modelEdits.town');
+});
+
+it('builds a minimal town in demo Chat and updates its simulation in the Model assistant', async () => {
+  const { app } = setup();
+  const request = (prompt: string, data: object) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/boards/generate',
+      payload: { agent: 'demo', prompt, ...data },
+    });
+  const initial = await request(
+    'Build a miniature town, 5 by 5, just grids and boxes in lines like a graph',
+    { modelBase: { version: 1, parts: [] } },
+  );
+  const scene = initial.json().modelProposal?.scene;
+  expect(scene).toMatchObject({
+    parts: [],
+    wireframe: true,
+    town: { columns: 5, rows: 5, packets: 0, vehicles: 0 },
+  });
+  const update = await request('Add 12 cars and 4 packets per tick, one bridge, simulate at 2 s', {
+    modelEdit: { scene },
+  });
+  expect(update.json()).toMatchObject({
+    scene: { town: { ...scene.town, vehicles: 12, packets: 4, crossings: 'bridge' } },
+    actions: { simulateAt: 2 },
+  });
+  const large = await request('Build a 65x65 wireframe city', {
+    modelBase: { version: 1, parts: [] },
+  });
+  expect(large.statusCode).toBe(400);
+});
+
+it('keeps a request for one box per block with no flowchart static and connected', async () => {
+  const { app } = setup();
+  const result = await app.inject({
+    method: 'POST',
+    url: '/v1/boards/generate',
+    payload: {
+      agent: 'demo',
+      prompt:
+        'Make a 25 building miniature town, one box per block. No flowchart, no traffic or packets.',
+      modelBase: { version: 1, parts: [] },
+    },
+  });
+  expect(result.json().modelProposal?.scene).toMatchObject({
+    parts: [],
+    town: { columns: 5, rows: 5, crossings: 'open', packets: 0, vehicles: 0 },
+  });
+});

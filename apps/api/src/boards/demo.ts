@@ -1,3 +1,4 @@
+import { exampleTown } from './town-example.js';
 import {
   proposeModel,
   type BoardRequest,
@@ -144,20 +145,30 @@ function demoFocusEdits(input: BoardRequest): FocusEdits | null {
 }
 
 export async function demoBoard(input: BoardRequest, context: Parameters<AgentWork>[0]) {
-  if (input.modelBase && /\b(?:build|make|create|add)\b.*\bhinged bracket\b/i.test(input.prompt)) {
+  const town = input.modelBase && exampleTown(input.prompt, input.modelBase);
+  if (
+    input.modelBase &&
+    (town || /\b(?:build|make|create|add)\b.*\bhinged bracket\b/i.test(input.prompt))
+  ) {
     try {
       const modelProposal = proposeModel(
         input.modelBase,
-        exampleEdits(input.prompt, { scene: input.modelBase }),
+        town ?? exampleEdits(input.prompt, { scene: input.modelBase }),
       );
       return outcome(200, {
-        title: 'Hinged bracket',
-        description: 'A plate with a bore pivots on its left edge.',
+        title: town ? 'Miniature town' : 'Hinged bracket',
+        description: town
+          ? 'A procedural grid of streets and buildings.'
+          : 'A plate with a bore pivots on its left edge.',
         modelProposal,
         turn: demoTurn(input, modelProposal.reply),
       });
     } catch {
-      return outcome(400, { message: 'Could not prepare this model.' });
+      return outcome(400, {
+        message: town
+          ? 'Check the town settings. Use 1–64 rows and columns, up to 256 cars and 16 packets per tick.'
+          : 'Could not prepare this model.',
+      });
     }
   }
   const focusEdits =

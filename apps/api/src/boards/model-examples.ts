@@ -1,3 +1,4 @@
+import { exampleTown } from './town-example.js';
 import {
   MODEL_DENSITIES,
   MODEL_EXPORTS,
@@ -80,10 +81,10 @@ function bracket(id: string, material: ModelPart['material'], motion?: Joint['ki
 
 // A small vocabulary of repeatable examples. Every example passes through the
 // same batch validation and preview as a configured provider's proposal.
-export function exampleEdits(
-  text: string,
-  { scene: { parts }, selected, attached }: Edit,
-): ModelEdits {
+export function exampleEdits(text: string, { scene, selected, attached }: Edit): ModelEdits {
+  const town = !attached && exampleTown(text, scene);
+  if (town) return town;
+  const { parts } = scene;
   const prompt = text.toLowerCase();
   const part = parts.find((p) => p.id === selected);
   const material = (Object.keys(MODEL_DENSITIES) as Array<keyof typeof MODEL_DENSITIES>).find(
