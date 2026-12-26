@@ -447,6 +447,13 @@ it('builds a minimal town in demo Chat and updates its simulation in the Model a
     scene: { town: { ...scene.town, vehicles: 12, packets: 4, crossings: 'bridge' } },
     actions: { simulateAt: 2 },
   });
+  const reset = await request(
+    'Keep my town. No traffic or data packets. Open streets and shaded boxes.',
+    {
+      modelEdit: { scene: update.json().scene },
+    },
+  );
+  expect(reset.json().scene).toEqual({ ...scene, wireframe: false });
   const large = await request('Build a 65x65 wireframe city', {
     modelBase: { version: 1, parts: [] },
   });

@@ -2,7 +2,10 @@ import type { ModelEdits, ModelScene, Town } from '@opsis/schema';
 
 /** Offline examples share the review and validation path used by providers. */
 export function exampleTown(text: string, scene: ModelScene): ModelEdits | null {
-  const prompt = text.toLowerCase().replace(/\b(?:no|without) (?:a |any )?flow ?chart\b/g, '');
+  const prompt = text
+    .toLowerCase()
+    .replace(/\bdata\s+packets?\b/g, 'packets')
+    .replace(/\b(?:no|without) (?:a |any )?flow ?chart\b/g, '');
   const named = /\b(town|city|village)\b/.test(prompt);
   const size = prompt.match(/(\d+)\s*(?:x|×|by)\s*(\d+)/);
   if (/\b(flow ?chart|explain|floor plan|2d)\b/.test(prompt)) return null;
