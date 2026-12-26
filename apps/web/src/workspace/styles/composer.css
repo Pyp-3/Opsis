@@ -290,6 +290,8 @@
   background: var(--danger);
 }
 .composer-footer {
+  /* Keep the limits panel inside the composer even when its pill wraps. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -503,7 +505,6 @@
   background: var(--error-bg);
 }
 .limits-meter {
-  position: relative;
   flex-shrink: 0;
   min-width: 0;
 }
@@ -543,11 +544,14 @@
 .limits-panel {
   position: absolute;
   bottom: calc(100% + 8px);
-  left: 0;
+  right: 8px;
   z-index: 30;
   display: grid;
   gap: 10px;
-  width: min(340px, calc(100vw - 32px));
+  width: min(340px, calc(100% - 16px));
+  max-height: 65dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   padding: 14px;
   font-size: 12px;
   color: var(--ink-2);
@@ -555,10 +559,6 @@
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   box-shadow: var(--shadow-md);
-}
-.limits-panel.is-end {
-  right: 0;
-  left: auto;
 }
 .limits-panel header {
   display: flex;

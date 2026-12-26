@@ -123,6 +123,17 @@ test('the limits panel fits a phone screen', async ({ page }) => {
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  // On a smaller phone the pill wraps to the left of the last row. The
+  // panel used to align its right edge with the pill and open off-screen.
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 360, height: 732 });
+  await page.getByRole('button', { name: /^Claude limits:/ }).click();
+  const narrow = (await panel.boundingBox())!;
+  expect(narrow.x).toBeGreaterThanOrEqual(0);
+  expect(narrow.x + narrow.width).toBeLessThanOrEqual(360);
+  expect(narrow.y).toBeGreaterThanOrEqual(0);
+  await expect(panel.getByRole('button', { name: 'Check now' })).toBeInViewport();
 });
 
 test('model metadata needs a signed-in member and respects host checks being off', async ({

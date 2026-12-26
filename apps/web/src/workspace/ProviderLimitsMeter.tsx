@@ -62,8 +62,6 @@ export function ProviderLimitsMeter({
   onCheck: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  // The panel opens towards whichever side of the pill has room for it.
-  const [alignEnd, setAlignEnd] = useState(false);
   const panel = useId();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -118,11 +116,7 @@ export function ProviderLimitsMeter({
         aria-controls={panel}
         aria-label={`${name} limits: ${summary}`}
         title={`${name} usage limits on this host`}
-        onClick={() => {
-          const box = root.current?.getBoundingClientRect();
-          setAlignEnd(!!box && box.left + 356 > window.innerWidth);
-          setOpen(!open);
-        }}
+        onClick={() => setOpen(!open)}
       >
         {entry?.checking && !current.length ? (
           <LoaderCircle className="spin" size={12} aria-hidden />
@@ -132,11 +126,7 @@ export function ProviderLimitsMeter({
         <span>{summary}</span>
       </button>
       {open && (
-        <section
-          id={panel}
-          className={`limits-panel ${alignEnd ? 'is-end' : ''}`}
-          aria-label={`${name} limits`}
-        >
+        <section id={panel} className="limits-panel" aria-label={`${name} limits`}>
           <header>
             <strong>{name} limits</strong>
             <span className="limits-plan">
