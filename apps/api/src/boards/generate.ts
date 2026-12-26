@@ -113,13 +113,19 @@ function turnMedia(input: AgentInput) {
   const motion = elastic ? 'none' : drawingMotionFor(input);
   // Grok's CLI cannot fit both extensions in its single bounded argument.
   const model = !!input.modelBase && motion !== 'required' && (!compact || motion === 'none');
-  return { compact, elastic, motion, model };
+  // A resumed model may otherwise return the prior whole sketch alongside
+  // the same change in sketchEdits. The two can contradict each other.
+  const patch = motion === 'required' && !!input.board?.drawings?.length && !input.newPages;
+  return { compact, elastic, motion, model, patch };
 }
 
 /** Instructions for this turn beyond the diagram rules. */
 function turnInstructions(input: BoardRequest, media: ReturnType<typeof turnMedia>) {
   const chat = input.thread || input.conversation?.length || input.memory;
   const animation = media.motion === 'none' ? '' : DRAWING_MOTION;
+  const edit = media.patch
+    ? '\nFor this turn omit the top-level drawings field. Use only sketchEdits.put and sketchEdits.remove for your sketch. Keep focusEdits for reader selections.'
+    : '';
   const required =
     media.motion === 'required' ? animationRepair : media.elastic ? elasticModelInstructions : '';
   const model = media.model
@@ -127,7 +133,7 @@ function turnInstructions(input: BoardRequest, media: ReturnType<typeof turnMedi
 3D canvas: use modelEdits.town for miniature towns including boxes and grids in lines like a graph. Use modelEdits for physical models, joints, simulation, contacts, bounce, loads, deformation, measurements and CAD. scene holds editable geometry. For modelEdits return nodes: [], edges: [], top-level reply. Omit drawings, sketchEdits, focusEdits and morePages. Opsis preserves 2D content. Never invent parts to allow an exploded view or substitute steps, scripts or sketches for a model, even for "draw" or diagram priority. Explicit 2D or process requests use drawings or a graph, omit modelEdits to retain the scene.
 ${modelRules}`
     : '';
-  return `${VISUAL_CHOICE}${model}${animation}${required ? '\n' + required : ''}${chat ? CONVERSATION : ''}${input.focus ? FOCUS : ''}${input.priority === 'drawing' ? DRAWING_FIRST : ''}${input.newPages ? PAGES : ''}${input.pages ? BOARD_PAGES : ''}`;
+  return `${VISUAL_CHOICE}${model}${animation}${edit}${required ? '\n' + required : ''}${chat ? CONVERSATION : ''}${input.focus ? FOCUS : ''}${input.priority === 'drawing' ? DRAWING_FIRST : ''}${input.newPages ? PAGES : ''}${input.pages ? BOARD_PAGES : ''}`;
 }
 
 /**
@@ -195,7 +201,7 @@ async function prepareTurn(
     model: media.model,
     motion: media.motion !== 'none',
     focus: !!input.focus,
-    sketch: sketch.length > 0,
+    sketch: media.patch ? 'patch' : sketch.length > 0,
     pages: !!input.newPages,
     readPages: !!pages?.canRead,
   });

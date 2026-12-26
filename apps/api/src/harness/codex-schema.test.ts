@@ -313,3 +313,27 @@ describe('Codex Structured Outputs compatibility', () => {
     },
   );
 });
+
+it('restores sparse motion through a strict sketch patch without losing zero opacity', () => {
+  const original = boardOutputSchemaFor({ sketch: 'patch', motion: true, focus: true });
+  const schema = JSON.parse(codexOutputSchema(original));
+  checkWireSchema(schema);
+  expect(schema.properties).not.toHaveProperty('drawings');
+  expect(schema.properties.sketchEdits.anyOf[0].properties.put.items.$ref).toBe('#/$defs/drawing');
+  const motion = {
+    pivot: null,
+    keyframes: [
+      { time: 0, x: null, opacity: 0 },
+      { time: 1, x: 30, opacity: 1, scale: null },
+    ],
+  };
+  const restored = JSON.parse(
+    codexOutput(JSON.stringify({ sketchEdits: { put: [{ motion }], remove: [] } }), original),
+  );
+  expect(restored.sketchEdits.put[0].motion).toEqual({
+    keyframes: [
+      { time: 0, opacity: 0 },
+      { time: 1, x: 30, opacity: 1 },
+    ],
+  });
+});

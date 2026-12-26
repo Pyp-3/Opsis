@@ -476,12 +476,13 @@ export function boardOutputSchemaFor(parts: {
   focus?: boolean;
   motion?: boolean;
   model?: boolean;
-  sketch?: boolean;
+  /** A patch replaces individual marks without offering a second whole-sketch answer. */
+  sketch?: boolean | 'patch';
   pages?: boolean;
   /** Other pages of the board the agent may ask to read. */
   readPages?: boolean;
 }): string {
-  const key = `${parts.motion ? 'motion' : ''}:${parts.model ? 'model' : ''}:${parts.focus ? 'focus' : ''}:${parts.sketch ? 'sketch' : ''}:${parts.pages ? 'pages' : ''}:${parts.readPages ? 'read' : ''}`;
+  const key = `${parts.motion ? 'motion' : ''}:${parts.model ? 'model' : ''}:${parts.focus ? 'focus' : ''}:${parts.sketch || ''}:${parts.pages ? 'pages' : ''}:${parts.readPages ? 'read' : ''}`;
   const cached = outputSchemas.get(key);
   if (cached) return cached;
   let schema: z.ZodTypeAny = BoardOutputSchema;
@@ -520,7 +521,12 @@ export function boardOutputSchemaFor(parts: {
   // definition in edits so asking for an animation still fits bounded CLIs.
   const { drawings, focusEdits, sketchEdits } = generated.properties;
   const updates = [focusEdits?.properties.update, sketchEdits?.properties.put];
-  if (parts.motion) {
+  if (!parts.motion) {
+    for (const list of [drawings, ...updates]) {
+      if (list) delete (list.items as JsonObject).properties.motion;
+    }
+  }
+  if (parts.motion || parts.sketch === 'patch') {
     if (!parts.pages && drawings && (focusEdits || sketchEdits)) {
       generated.$defs = { drawing: drawings.items };
       drawings.items = { $ref: '#/$defs/drawing' };
@@ -528,12 +534,10 @@ export function boardOutputSchemaFor(parts: {
     for (const list of updates) {
       if (list) list.items = { $ref: '#/$defs/drawing' };
     }
-  } else {
-    for (const list of [drawings, ...updates]) {
-      if (list) delete (list.items as JsonObject).properties.motion;
-    }
   }
-  const json = JSON.stringify(parts.pages ? withMorePages(generated) : generated);
+  const answer = parts.pages ? withMorePages(generated) : generated;
+  if (parts.sketch === 'patch') delete answer.properties.drawings;
+  const json = JSON.stringify(answer);
   outputSchemas.set(key, json);
   return json;
 }

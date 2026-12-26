@@ -365,3 +365,42 @@ it('repairs a requested fade that stayed fully opaque even when another object m
   expect(result.requests[1]!.user).toContain('opacity');
   expect(result.body).toMatchObject({ drawings: [falling, fading] });
 });
+
+it('offers only sketchEdits on a resumed animation edit so a strict runner cannot send two opposing answers', async () => {
+  const slower = {
+    ...ball,
+    motion: {
+      keyframes: [
+        { time: 2, y: 120 },
+        { time: 4, y: 0 },
+      ],
+    },
+  };
+  const patch = { ...page, sketchEdits: { put: [slower], remove: [] } };
+  const result = await ask(
+    {
+      agent: 'codex',
+      prompt: 'Make the animation twice as long',
+      board: { ...board, drawings: [falling] },
+    },
+    patch,
+  );
+  const schema = JSON.parse(result.schema!);
+  expect(schema.properties).not.toHaveProperty('drawings');
+  expect(schema.properties.sketchEdits.properties.put.items.$ref).toBe('#/$defs/drawing');
+  expect(schema.$defs.drawing.properties.motion.properties.keyframes.maxItems).toBe(32);
+  expect(result.requests[0]!.session?.resumeSystem).toContain('omit the top-level drawings');
+  expect(result).toMatchObject({ status: 409, body: { candidate: { drawings: [slower] } } });
+  const both = { ...patch, drawings: [falling] };
+  const refused = await ask(
+    {
+      agent: 'codex',
+      prompt: 'Make the animation twice as long',
+      board: { ...board, drawings: [falling] },
+    },
+    both,
+    both,
+  );
+  expect(refused.status).toBe(502);
+  expect(refused.requests).toHaveLength(2);
+});
