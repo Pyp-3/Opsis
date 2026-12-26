@@ -34,6 +34,7 @@ import {
   type PreparedAttachments,
 } from '../attachment-contract.js';
 import { demoBoard } from './demo.js';
+import { animationRepair, drawingMotionFor, validateDrawingAnimation } from './drawing-motion.js';
 import type { BoardClientFactory } from './client.js';
 import {
   SYSTEM,
@@ -43,6 +44,7 @@ import {
   CONVERSATION,
   FOCUS,
   DRAWING_FIRST,
+  DRAWING_MOTION,
   PAGES,
   RESUME,
   BOARD_PAGES,
@@ -104,15 +106,25 @@ function readTurn(
   });
 }
 
+function turnMedia(input: AgentInput) {
+  const compact = input.agent === 'grok' && input.settings?.connection !== 'api';
+  const motion = drawingMotionFor(input);
+  // Grok's CLI cannot fit both extensions in its single bounded argument.
+  const model = !!input.modelBase && motion !== 'required' && (!compact || motion === 'none');
+  return { compact, motion, model };
+}
+
 /** Instructions for this turn beyond the diagram rules. */
-function turnInstructions(input: BoardRequest) {
+function turnInstructions(input: BoardRequest, media: ReturnType<typeof turnMedia>) {
   const chat = input.thread || input.conversation?.length || input.memory;
-  const model = input.modelBase
+  const animation = media.motion === 'none' ? '' : DRAWING_MOTION;
+  const required = media.motion === 'required' ? animationRepair : '';
+  const model = media.model
     ? `
 3D canvas: use modelEdits.town for miniature towns including boxes and grids in lines like a graph. Use modelEdits for physical models, joints, simulation, contacts, bounce, loads, deformation, measurements and CAD. scene holds editable geometry. For modelEdits return nodes: [], edges: [], top-level reply. Omit drawings, sketchEdits, focusEdits and morePages. Opsis preserves 2D content. Never invent parts to allow an exploded view or substitute steps, scripts or sketches for a model, even for "draw" or diagram priority. Explicit 2D or process requests use drawings or a graph, omit modelEdits to retain the scene.
 ${modelRules}`
     : '';
-  return `${VISUAL_CHOICE}${model}${chat ? CONVERSATION : ''}${input.focus ? FOCUS : ''}${input.priority === 'drawing' ? DRAWING_FIRST : ''}${input.newPages ? PAGES : ''}${input.pages ? BOARD_PAGES : ''}`;
+  return `${VISUAL_CHOICE}${model}${animation}${required ? '\n' + required : ''}${chat ? CONVERSATION : ''}${input.focus ? FOCUS : ''}${input.priority === 'drawing' ? DRAWING_FIRST : ''}${input.newPages ? PAGES : ''}${input.pages ? BOARD_PAGES : ''}`;
 }
 
 /**
@@ -175,8 +187,10 @@ async function prepareTurn(
   // The agent's earlier sketch, as it is shown it; follow-ups may change it by edits.
   const sketch = (input.board?.drawings ?? []) as AgentDrawing[];
   const pages = pageContext(input);
+  const media = turnMedia(input);
   const schema = boardOutputSchemaFor({
-    model: !!input.modelBase,
+    model: media.model,
+    motion: media.motion !== 'none',
     focus: !!input.focus,
     sketch: sketch.length > 0,
     pages: !!input.newPages,
@@ -187,7 +201,7 @@ async function prepareTurn(
     input.settings ?? DEFAULT_BOARD_MODELS[input.agent],
     ...(schema !== boardOutputSchema ? [schema] : []),
   );
-  const turn = turnInstructions(input);
+  const turn = turnInstructions(input, media);
   const notes = `${attachmentInstructions(prepared, input.agent)}${progressNotes(input.agent, DIAGRAM_NOTES)}`;
   const shared = {
     ...(input.memory ? { memory: input.memory } : {}),
@@ -201,8 +215,7 @@ async function prepareTurn(
     ...(prepared.documents.length ? { documents: prepared.documents } : {}),
   };
   const settings = input.settings ?? DEFAULT_BOARD_MODELS[input.agent];
-  const instructions =
-    input.agent === 'grok' && settings.connection !== 'api' ? COMPACT_SYSTEM : SYSTEM;
+  const instructions = media.compact ? COMPACT_SYSTEM : SYSTEM;
   const system =
     settings.access === 'full' ? instructions.replace(NO_TOOLS, FULL_ACCESS) : instructions;
   const key = sessionKey(account, input.thread);
@@ -235,12 +248,24 @@ async function prepareTurn(
         }
       : {}),
   };
-  return { client, modelRequest, pages, sketch, files: prepared.files };
+  return {
+    client,
+    modelRequest,
+    pages,
+    sketch,
+    files: prepared.files,
+    media,
+  };
 }
 
 type PreparedTurn = Awaited<ReturnType<typeof prepareTurn>>;
 
-function parseAnswer(output: string, input: BoardRequest, sketch: AgentDrawing[], used: string[]) {
+function parseAnswer(
+  output: string,
+  input: BoardRequest,
+  { sketch, media }: PreparedTurn,
+  used: string[],
+) {
   let morePages: BoardGraph[] = [];
   const {
     reply,
@@ -254,6 +279,7 @@ function parseAnswer(output: string, input: BoardRequest, sketch: AgentDrawing[]
   // Only the first answer may ask to read pages; a later request to read is ignored.
   delete content.readPages;
   if (modelEdits != null) {
+    if (media.motion === 'required') throw new Error(animationRepair);
     if (!input.modelBase || typeof modelEdits !== 'object' || Array.isArray(modelEdits))
       throw new Error('A model proposal needs a 3D canvas and a modelEdits object.');
     for (const items of [content.nodes, content.edges, content.drawings, extraPages])
@@ -306,6 +332,7 @@ function parseAnswer(output: string, input: BoardRequest, sketch: AgentDrawing[]
     input,
     new Set(graph.nodes.map((node) => node.id)),
   );
+  if (media.motion === 'required') validateDrawingAnimation(input, graph, turn);
 
   if (used.length) turn = { ...turn, pages: used };
   return { graph, turn, morePages };
@@ -313,9 +340,10 @@ function parseAnswer(output: string, input: BoardRequest, sketch: AgentDrawing[]
 
 async function completeTurn(
   input: BoardRequest,
-  { client, modelRequest, pages, sketch, files }: PreparedTurn,
+  prepared: PreparedTurn,
   { progress, signal }: WorkContext,
 ): Promise<Outcome> {
+  const { client, modelRequest, pages, files, media } = prepared;
   let repair = '';
   // Pages the agent asked to read: it may ask once, and reading is not a repair attempt.
   let pagesRead = '';
@@ -372,9 +400,9 @@ async function completeTurn(
     }
     let parsed;
     try {
-      parsed = parseAnswer(output, input, sketch, [...(pages?.given.slice(1) ?? []), ...read]);
+      parsed = parseAnswer(output, input, prepared, [...(pages?.given.slice(1) ?? []), ...read]);
     } catch (error) {
-      const model = !!input.modelBase && /"modelEdits"\s*:\s*\{/.test(output);
+      const model = media.model && /"modelEdits"\s*:\s*\{/.test(output);
       if (repair)
         return outcome(502, {
           message: model

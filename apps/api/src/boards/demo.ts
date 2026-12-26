@@ -17,6 +17,7 @@ import {
   applySketchEdits,
 } from '@opsis/schema';
 import { exampleEdits, mechanismExample } from './model-examples.js';
+import { drawingMotionFor } from './drawing-motion.js';
 import { outcome, type AgentWork } from './transport.js';
 
 /**
@@ -144,7 +145,98 @@ function demoFocusEdits(input: BoardRequest): FocusEdits | null {
   return edits.success && edits.data.update.length ? edits.data : null;
 }
 
+function bouncingBall(sketch: readonly AgentDrawing[]): AgentDrawing[] {
+  // A parabola on either side of the impact. The ball's lower edge reaches
+  // the floor at one second, with constant horizontal velocity throughout.
+  const keyframes = Array.from({ length: 17 }, (_, i) => {
+    const time = i / 8;
+    return { time, x: 180 * time, y: 160 * Math.min(time, 2 - time) ** 2 };
+  });
+  const ids = new Set(sketch.map((item) => item.id));
+  let suffix = '';
+  for (let i = 2; ids.has('ball' + suffix) || ids.has('floor' + suffix); i++) suffix = '-' + i;
+  return [
+    {
+      id: 'floor' + suffix,
+      shape: 'line',
+      points: [
+        [-240, 92],
+        [240, 92],
+      ],
+      ink: 'sky',
+      strokeWidth: 3,
+      line: 'solid',
+    },
+    {
+      id: 'ball' + suffix,
+      shape: 'ellipse',
+      x: -204,
+      y: -116,
+      width: 48,
+      height: 48,
+      ink: 'gold',
+      fill: true,
+      fillInk: 'coral',
+      fillOpacity: 1,
+      strokeWidth: 3,
+      line: 'solid',
+      motion: { keyframes },
+    },
+  ];
+}
+
+/** Retiming keeps the shapes and their complete paths, including any custom pivots. */
+function slowerDrawing(drawing: AgentDrawing): AgentDrawing[] {
+  const { motion } = drawing;
+  if (!motion) return [];
+  const keyframes = motion.keyframes.map((frame) => ({ ...frame, time: frame.time * 2 }));
+  return [{ ...drawing, motion: { ...motion, keyframes } }];
+}
+
+async function demoAnimation(input: BoardRequest, context: Parameters<AgentWork>[0]) {
+  const { board, focus, prompt } = input;
+  const sketch = board?.drawings ?? [];
+  const slow = /\b(?:slower|slow down|half speed)\b/i.test(prompt);
+  const put = slow
+    ? sketch.filter((d) => !focus || focus.sketchIds?.includes(d.id)).flatMap(slowerDrawing)
+    : /\bball\b/i.test(prompt) && /\bbounc(?:e|es|ing)\b/i.test(prompt)
+      ? bouncingBall(sketch)
+      : [];
+  const update = slow ? (focus?.drawings ?? []).flatMap(slowerDrawing) : [];
+  if (!put.length && !update.length) return;
+  const edits = FocusEditsSchema.safeParse({ update, remove: [] });
+  const result = applySketchEdits(sketch, { put, remove: [] });
+  if (!result.drawings) return outcome(400, { message: result.problems.join(' ') });
+  if (!edits.success || put.some((d) => d.motion?.keyframes.some((frame) => frame.time > 120)))
+    return outcome(400, {
+      message:
+        'Cannot slow this selection. Animations must fit within 120 seconds and focused strokes within 120 points.',
+    });
+  const focusEdits = update.length ? edits.data : undefined;
+  const graph = graphForTurn(
+    {
+      title: board?.title ?? 'Bouncing ball',
+      description: board?.description ?? 'A ball bounces once, tracing two parabolic arcs.',
+      nodes: board?.nodes ?? [],
+      edges: board?.edges ?? [],
+      narration: board?.narration,
+      suggestions: ['Make the animation slower'],
+      ...(put.length ? { drawings: result.drawings } : {}),
+    },
+    focusEdits,
+  );
+  if (!slow) await streamDemoDrawings(put, context);
+  const reply = slow
+    ? 'I doubled the time between poses and kept the path unchanged.'
+    : 'Choose Play the process to see the ball hit the floor after one second and rise again.';
+  return outcome(200, { ...graph, turn: demoTurn(input, reply, focusEdits) });
+}
+
 export async function demoBoard(input: BoardRequest, context: Parameters<AgentWork>[0]) {
+  if (drawingMotionFor(input) === 'required') {
+    const animation = await demoAnimation(input, context);
+    if (animation) return animation;
+  }
   const town = input.modelBase && exampleTown(input.prompt, input.modelBase);
   const name = town
     ? 'Miniature town'
@@ -291,6 +383,6 @@ export async function demoBoard(input: BoardRequest, context: Parameters<AgentWo
   }
   return outcome(400, {
     message:
-      'Demo supports the email journey, its delivery-failure branch and a sketch of its mail servers, and DNS requests and responses. Select Claude or Codex for other requests.',
+      'Try “Animate a 2D bouncing ball”, an email journey with failure or server sketches, or a DNS lookup. Select Claude or Codex for other requests.',
   });
 }
