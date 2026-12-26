@@ -8,7 +8,9 @@ export function properties(solid: Solid) {
     area = 0;
   let moment: Vector3 = [0, 0, 0];
   const { part, faces } = solid;
-  const origin = part.position;
+  // A cut may leave only a very thin slice far from the primitive's center.
+  // Center the integration on the remaining geometry to avoid cancelling large moments.
+  const { center: origin, size } = bounds([solid]);
   for (const face of faces) {
     const n = normal(face);
     const a = subtract(face[0], origin),
@@ -21,7 +23,7 @@ export function properties(solid: Solid) {
   }
   const center = volume > 0 ? add(origin, scale(moment, 1 / volume)) : null;
   const mass = part.material ? (Math.max(0, volume) * MODEL_DENSITIES[part.material]) / 1e9 : null;
-  return { part, area, volume: Math.max(0, volume), center, mass, size: bounds([solid]).size };
+  return { part, area, volume: Math.max(0, volume), center, mass, size };
 }
 
 export function assemblyMass(items: ReturnType<typeof properties>[]) {

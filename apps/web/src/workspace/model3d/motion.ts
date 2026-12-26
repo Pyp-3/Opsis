@@ -93,6 +93,8 @@ export function motionBounds(solids: Solid[], framing: 'orbit' | 'sweep' = 'orbi
     const i = ({ X: 0, Y: 1, Z: 2 } as const)[j.axis];
     if (framing === 'sweep' && j.kind === 'hinge' && Math.abs(j.travel) < 360)
       return hingeSweep({ part, faces }, pivot, i, j.travel);
+    // The rotation axis is a line. A distant point on it must not stretch the frame.
+    pivot[i] = faces[0]![0][i];
     let r = 0;
     for (const face of faces)
       for (const v of face) {

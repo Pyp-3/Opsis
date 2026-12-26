@@ -40,7 +40,7 @@ export function bounds(solids: Solid[]) {
   return { center: scale(add(low, high), 0.5), size: subtract(high, low) };
 }
 /** Outward winding supports lighting, signed volume and solid exports. */
-export function primitive(part: ModelPart): Triangle[] {
+export function primitive(part: ModelPart, bore?: V): Triangle[] {
   const [w, h, d] = scale(part.size, 0.5);
   const faces: Triangle[] = [];
   function point(x: number, y: number, z: number) {
@@ -88,11 +88,15 @@ export function primitive(part: ModelPart): Triangle[] {
       }
   } else {
     const n = part.shape === 'box' ? 4 : 32;
-    const rim = (i: number, y: number) => {
+    const rim = (i: number, y: number, inner = false) => {
       const angle = radians(((i % n) * 360) / n);
       return part.shape === 'box'
         ? point(i % 4 < 2 ? 1 : -1, y, i % 4 === 0 || i % 4 === 3 ? -1 : 1)
-        : point(Math.cos(angle), y, Math.sin(angle));
+        : point(
+            Math.cos(angle) * (inner && bore ? bore[0] / part.size[0] : 1),
+            y,
+            Math.sin(angle) * (inner && bore ? bore[2] / part.size[2] : 1),
+          );
     };
     for (let i = 0; i < n; i++) {
       const a = rim(i, -1),
@@ -100,7 +104,15 @@ export function primitive(part: ModelPart): Triangle[] {
         c = rim(i + 1, 1),
         d = rim(i + 1, -1);
       quad(a, b, c, d);
-      faces.push([point(0, 1, 0), c, b], [point(0, -1, 0), a, d]);
+      if (bore) {
+        const ia = rim(i, -1, true),
+          ib = rim(i, 1, true),
+          ic = rim(i + 1, 1, true),
+          id = rim(i + 1, -1, true);
+        quad(ia, id, ic, ib);
+        quad(ib, ic, c, b);
+        quad(ia, a, d, id);
+      } else faces.push([point(0, 1, 0), c, b], [point(0, -1, 0), a, d]);
     }
   }
   return faces;
@@ -119,6 +131,10 @@ export function explode(solids: Solid[], fraction: number): Solid[] {
     const axis: V =
       Math.hypot(...fromCenter) < 1e-8 ? [Math.cos(angle), 0, Math.sin(angle)] : unit(fromCenter);
     const offset = scale(axis, radius);
-    return { part, faces: mapFaces(faces, (point) => add(point, offset)) };
+    // Translate the display pivot along with its faces. The saved part stays at rest.
+    return {
+      part: { ...part, position: add(part.position, offset) },
+      faces: mapFaces(faces, (point) => add(point, offset)),
+    };
   });
 }

@@ -4,6 +4,7 @@ import {
   dot,
   normal,
   primitive,
+  rotate,
   scale,
   subtract,
   unit,
@@ -80,15 +81,36 @@ function clip(faces: Triangle[], boundary: Plane[], mode: 'outside' | 'inside' |
   return result;
 }
 
-export function buildSolids(parts: ModelPart[]): Solid[] {
-  const geometry = new Map(
-    parts.map((p) => [p.id, primitive({ ...p, size: resolvedSize(p, parts) })]),
+/** Aligned through bores share the two rims' angular samples. Connecting them
+ * directly avoids clipping each end cap into hundreds of narrow triangles. */
+function throughBore(base: ModelPart, tool: ModelPart) {
+  if (
+    base.shape !== 'cylinder' ||
+    tool.shape !== 'cylinder' ||
+    base.rotation.some((angle, i) => angle !== tool.rotation[i]) ||
+    tool.size[0] >= base.size[0] ||
+    tool.size[2] >= base.size[2]
+  )
+    return false;
+  const axis = rotate([0, 1, 0], base.rotation);
+  const delta = subtract(tool.position, base.position);
+  const offset = dot(axis, delta);
+  return (
+    Math.hypot(...subtract(delta, scale(axis, offset))) < epsilon &&
+    tool.size[1] >= base.size[1] + 2 * Math.abs(offset)
   );
+}
+
+export function buildSolids(parts: ModelPart[]): Solid[] {
+  const resolved = new Map(parts.map((p) => [p.id, { ...p, size: resolvedSize(p, parts) }]));
   return visibleModelParts(parts).map((part) => {
-    const base = geometry.get(part.id)!;
-    if (!part.operation) return { part, faces: base };
-    const tool = geometry.get(part.operation.tool)!;
+    const body = resolved.get(part.id)!;
+    if (!part.operation) return { part, faces: primitive(body) };
+    const cutter = resolved.get(part.operation.tool)!;
     const cut = part.operation.kind === 'subtract';
+    if (cut && throughBore(body, cutter)) return { part, faces: primitive(body, cutter.size) };
+    const base = primitive(body),
+      tool = primitive(cutter);
     return {
       part,
       faces: [

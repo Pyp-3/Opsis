@@ -182,3 +182,52 @@ it('shows twelve unique structural edges on a wireframe box, including after rot
     for (const [a, b] of edges) expect(Math.hypot(...subtract(a, b))).toBeCloseTo(100);
   }
 });
+
+it('keeps each motor on its own pivot when previewing an exploded assembly', () => {
+  const wheel: ModelPart = {
+    ...box,
+    position: [0, 0, 0],
+    joint: { kind: 'motor', axis: 'Y', pivot: [0, 0, 0], period: 1, travel: 360 },
+  };
+  const solids = buildSolids([wheel, { ...wheel, id: 'second' }]);
+  const separated = explode(solids, 0.5);
+  const rest = bounds([separated[0]!]).center;
+  const spun = bounds([pose(separated, 0.25)[0]!]).center;
+  expect(Math.hypot(...subtract(rest, spun))).toBeLessThan(1e-8);
+  expect(solids[0]!.part.position).toEqual([0, 0, 0]);
+});
+
+it('moving a pivot along its rotation axis leaves both pose and framing unchanged', () => {
+  const motor: ModelPart = {
+    ...box,
+    joint: { kind: 'motor', axis: 'Y', pivot: [0, 10000, 0], period: 1, travel: 360 },
+  };
+  const shifted = buildSolids([motor]);
+  expect(bounds(pose(shifted, 0.25)).size[1]).toBeCloseTo(100);
+  expect(motionBounds(shifted, 'sweep').size[1]).toBeCloseTo(100);
+});
+
+it('draws a drilled plate with no false structural edges across its planar faces', () => {
+  const base: ModelPart = {
+    ...box,
+    size: [160, 10, 60],
+    position: [0, 0, 0],
+    operation: { kind: 'subtract', tool: 'bore' },
+  };
+  const tool: ModelPart = {
+    ...modelPart('bore', 'cylinder', 0),
+    position: [0, 0, 0],
+    size: [10, 20, 10],
+  };
+  const edges = wireEdges(buildSolids([base, tool])[0]!);
+  const seams = edges.filter(([a, b]) => {
+    const [x, y, z] = a.map((v, i) => (v + b[i]!) / 2);
+    return (
+      Math.abs(Math.abs(y!) - 5) < 1e-6 &&
+      Math.abs(x!) < 79.99 &&
+      Math.abs(z!) < 29.99 &&
+      Math.hypot(x!, z!) > 5.001
+    );
+  });
+  expect(seams.length).toBe(0);
+});

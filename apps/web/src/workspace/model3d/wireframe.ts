@@ -1,3 +1,4 @@
+import { stitchedFaces } from './solids';
 import type { Vector3 } from '@opsis/schema';
 import { dot, normal, unit, type Solid } from './geometry';
 
@@ -7,7 +8,7 @@ type Segment = [Vector3, Vector3];
 export function wireEdges(solid: Solid): Segment[] {
   const edges = new Map<string, { line: Segment; normal: Vector3; seam: boolean }>();
   const key = (v: Vector3) => v.map((n) => Math.round(n * 1e7)).join(',');
-  for (const face of solid.faces) {
+  for (const face of stitchedFaces(solid)) {
     const n = unit(normal(face));
     const keys = face.map(key);
     for (let i = 0; i < 3; i++) {

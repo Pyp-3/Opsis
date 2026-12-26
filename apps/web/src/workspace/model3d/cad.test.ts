@@ -99,3 +99,44 @@ it('round trips the seam of a through cut and a sphere pole through mesh exchang
     }
   }
 });
+
+it('round trips a concentric bored wheel and shaft without exhausting the import budget', () => {
+  const shaft: ModelPart = {
+    ...modelPart('shaft', 'cylinder', 0),
+    position: [0, 0, 0],
+    rotation: [0, 0, 90],
+    size: [20, 160, 20],
+  };
+  const wheel: ModelPart = {
+    ...shaft,
+    id: 'wheel',
+    size: [60, 15, 60],
+    operation: { kind: 'subtract', tool: 'bore' },
+  };
+  const body = buildSolids([shaft, wheel, { ...shaft, id: 'bore', size: [20, 25, 20] }]);
+  const annulus = properties(body[1]!);
+  expect(annulus.volume).toBeCloseTo(16 * Math.sin(Math.PI / 16) * (30 ** 2 - 10 ** 2) * 15);
+  expect(annulus.area).toBeCloseTo(
+    32 * Math.sin(Math.PI / 16) * 800 + 64 * Math.sin(Math.PI / 32) * 40 * 15,
+  );
+  for (const file of [
+    readCAD(writeSTL(body), 'wheel.stl', 'wheel'),
+    readCAD(buffer(writeDXF(body)), 'wheel.dxf', 'wheel'),
+  ]) {
+    expect(properties(buildSolids([file])[0]!).volume).toBeCloseTo(
+      annulus.volume + properties(body[0]!).volume,
+      1,
+    );
+  }
+});
+
+it('keeps the centroid inside a thin remnant far from the original center', () => {
+  const large: ModelPart = { ...box, size: [100000, 100000, 100000], position: [0, 0, 0] };
+  const body = buildSolids([
+    { ...large, operation: { kind: 'subtract', tool: 'tool' } },
+    { ...large, id: 'tool', position: [0.0001, 0, 0] },
+  ]);
+  const item = properties(body[0]!);
+  expect(item.center?.[0]).toBeCloseTo(-50000 + item.size[0] / 2, 7);
+  expect(item.volume / 1e10).toBeCloseTo(item.size[0], 10);
+});
