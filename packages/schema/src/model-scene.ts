@@ -1,3 +1,4 @@
+import { impactLayout } from './impact-layout';
 import { TownSchema } from './town';
 import { z } from 'zod';
 
@@ -69,6 +70,7 @@ const MeshSchema = z
   }, 'The mesh needs closed, consistently outward faces.');
 export const EARTH_GRAVITY = 9.80665;
 export const GravitySchema = z.number().finite().min(0).max(1000);
+export const RestitutionSchema = z.number().finite().min(0).max(1);
 const axis = z.enum(['X', 'Y', 'Z']);
 export const ModelPartSchema = z
   .object({
@@ -83,6 +85,14 @@ export const ModelPartSchema = z
         travel: coordinate,
         responsive: z.boolean().optional(),
         period: z.number().finite().min(0.2).max(60),
+      })
+      .strict()
+      .optional(),
+    elasticity: z
+      .object({
+        axis,
+        fixed: z.enum(['negative', 'positive']),
+        modulus: z.number().finite().min(0.000001).max(10000),
       })
       .strict()
       .optional(),
@@ -118,11 +128,16 @@ export const ModelSceneSchema = z
     version: z.literal(1),
     town: TownSchema.optional(),
     gravity: GravitySchema.optional(),
+    restitution: RestitutionSchema.optional(),
     wireframe: z.boolean().optional(),
     parts: z.array(ModelPartSchema).max(MAX_MODEL_PARTS),
   })
   .strict()
-  .superRefine(({ parts }, ctx) => {
+  .superRefine(({ parts, restitution }, ctx) => {
+    if (restitution !== undefined) {
+      const layout = impactConstraints(parts);
+      if ('error' in layout) ctx.addIssue({ code: 'custom', message: layout.error });
+    }
     if (parts.reduce((count, p) => count + (p.mesh?.faces.length ?? 0), 0) > MAX_MESH_FACES)
       ctx.addIssue({ code: 'custom', message: 'The scene exceeds the imported triangle limit.' });
     const tools = new Set<string>();
@@ -142,8 +157,25 @@ export const ModelSceneSchema = z
           code: 'custom',
           message: 'Load response requires a material and a slider or spring.',
         });
+      if (
+        part.elasticity &&
+        (part.shape !== 'box' ||
+          part.joint ||
+          part.operation ||
+          !part.material ||
+          part.rotation.some((angle) => angle !== 0))
+      )
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Elasticity requires a fixed, unrotated solid box with a material.',
+        });
       if (part.operation) {
         const tool = parts.find((p) => p.id === part.operation?.tool);
+        if (tool?.elasticity)
+          ctx.addIssue({
+            code: 'custom',
+            message: 'An elastic support cannot serve as a hidden cutting tool.',
+          });
         if (tool?.load)
           ctx.addIssue({
             code: 'custom',
@@ -251,4 +283,8 @@ export function removeModelPart(scene: ModelScene, id: string): ModelScene {
         return next;
       }),
   };
+}
+
+export function impactConstraints(parts: ModelPart[]) {
+  return impactLayout(parts, resolvedSize);
 }

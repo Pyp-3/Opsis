@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   MAX_MODEL_PARTS,
   GravitySchema,
+  RestitutionSchema,
   ModelPartSchema,
   ModelSceneSchema,
   PartIdSchema,
@@ -40,8 +41,19 @@ const patch = ModelPartSchema.omit({ mesh: true })
   .extend({
     id: PartIdSchema,
     clear: z
-      .array(z.enum(['assembly', 'material', 'operation', 'profile', 'joint', 'link', 'load']))
-      .max(7)
+      .array(
+        z.enum([
+          'assembly',
+          'material',
+          'operation',
+          'profile',
+          'joint',
+          'link',
+          'load',
+          'elasticity',
+        ]),
+      )
+      .max(8)
       .optional(),
   });
 
@@ -49,6 +61,8 @@ export const ModelEditsSchema = z
   .object({
     reply,
     gravity: GravitySchema.optional(),
+    restitution: RestitutionSchema.optional(),
+    disableImpacts: z.boolean().optional(),
     town: TownSchema.partial().optional(),
     removeTown: z.boolean().optional(),
     wireframe: z.boolean().optional(),
@@ -118,8 +132,19 @@ export type ModelProposal = z.infer<typeof ModelProposalSchema>;
 /** Resolve references only after the entire batch, so new parts can point forward.
  * No agent field can supply or replace the triangles in a local import. */
 export function proposeModel(base: ModelScene, input: unknown): ModelProposal {
-  const { remove, upsert, moves, reply, actions, gravity, wireframe, town, removeTown } =
-    ModelEditsSchema.parse(input);
+  const {
+    remove,
+    upsert,
+    moves,
+    reply,
+    actions,
+    gravity,
+    restitution,
+    disableImpacts,
+    wireframe,
+    town,
+    removeTown,
+  } = ModelEditsSchema.parse(input);
   let scene = base;
   for (const id of remove) {
     if (!scene.parts.some((p) => p.id === id))
@@ -144,6 +169,10 @@ export function proposeModel(base: ModelScene, input: unknown): ModelProposal {
   }
   scene = { ...scene, parts: [...parts.values()], ...(wireframe !== undefined && { wireframe }) };
   if (gravity !== undefined) scene.gravity = gravity;
+  if (disableImpacts && restitution !== undefined)
+    throw new Error('Set restitution or disable impacts in one edit.');
+  if (disableImpacts) delete scene.restitution;
+  if (restitution !== undefined) scene.restitution = restitution;
   if (removeTown) {
     if (!scene.town || town)
       throw new Error('Choose an existing town to remove without editing it.');

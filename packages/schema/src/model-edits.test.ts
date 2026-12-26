@@ -163,3 +163,54 @@ it('rejects unbounded loads, hidden tools, unsupported response and analysis wit
   ])
     expect(() => proposeModel(scene, { ...edit, ...invalid })).toThrow();
 });
+
+it('reviews an elastic support and a restitution setting and clears each independently', () => {
+  const support = { ...base, position: [0, -50, 0] };
+  const moving = { ...base, id: 'mass', joint: { ...joint, kind: 'slider', responsive: true } };
+  const elasticity = { axis: 'Y', modulus: 69, fixed: 'negative' };
+  const initial = proposeModel(
+    { version: 1, parts: [] },
+    { ...edit, restitution: 0, upsert: [{ ...support, elasticity }, moving] },
+  ).scene;
+  expect(initial.restitution).toBe(0);
+  expect(initial.parts[0]?.elasticity).toEqual(elasticity);
+  const next = proposeModel(initial, { ...edit, restitution: 0.65 }).scene;
+  expect(next.restitution).toBe(0.65);
+  expect(proposeModel(next, { ...edit, disableImpacts: true }).scene.restitution).toBeUndefined();
+  expect(
+    proposeModel(next, { ...edit, upsert: [{ id: base.id, clear: ['elasticity'] }] }).scene.parts[0]
+      ?.elasticity,
+  ).toBeUndefined();
+  expect(initial.parts[0]?.elasticity).toEqual(elasticity);
+});
+it('rejects impossible impact or deformation proposals and conflicting contact settings', () => {
+  const block = { ...base, id: 'mass', joint: { ...joint, kind: 'slider', responsive: true } };
+  const pad = { ...base, position: [0, -50, 0] };
+  const elasticity = { axis: 'X', modulus: 69, fixed: 'negative' };
+  for (const invalid of [
+    { restitution: -0.5 },
+    { restitution: 1.1 },
+    { disableImpacts: true },
+    { upsert: [base, block] },
+    { upsert: [pad, { ...block, rotation: [0, 0, 10] }] },
+    { upsert: [pad, { ...block, shape: 'sphere', size: [100, 100, 90] }] },
+    { upsert: [pad, { ...block, joint: { ...block.joint, kind: 'spring' } }] },
+    { upsert: [pad, { ...block, joint: { ...block.joint, responsive: false } }] },
+    {
+      upsert: [
+        pad,
+        block,
+        { ...block, id: 'other', position: [140, 0, 0], joint: { ...block.joint, axis: 'X' } },
+      ],
+    },
+    { upsert: [{ ...pad, elasticity: { ...elasticity, modulus: 0 } }, block] },
+    { upsert: [pad, { ...block, elasticity }] },
+    { upsert: [{ ...pad, elasticity, material: undefined }, block] },
+  ])
+    expect(() =>
+      proposeModel(
+        { version: 1, parts: [] },
+        { ...edit, restitution: 0.5, upsert: [pad, block], ...invalid },
+      ),
+    ).toThrow();
+});
