@@ -20,6 +20,7 @@ export function SolidTools({
       !p.mesh &&
       !p.operation &&
       !p.joint &&
+      !p.load &&
       !parts.some((base) => base.id !== part.id && base.operation?.tool === p.id),
   );
   return (

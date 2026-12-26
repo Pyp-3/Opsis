@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { ModelScene } from '@opsis/schema';
 import { ModelViewport } from './ModelViewport';
-import { buildSolids } from './solids';
+import { sceneSolids } from './loads';
 import { bounds } from './geometry';
-import { displacement, motionBounds } from './motion';
+import { readingAt, motionBounds } from './motion';
 import './model.css';
 
 export default function CanvasViewport({
@@ -16,14 +16,14 @@ export default function CanvasViewport({
   partId: string | null;
 }) {
   const [selected, select] = useState<string | null>(null);
-  const solids = useMemo(() => buildSolids(scene.parts), [scene.parts]);
+  const solids = useMemo(() => sceneSolids(scene), [scene]);
   const moving = seconds !== undefined;
   const frame = useMemo(
     () => (moving ? motionBounds(solids, 'sweep') : bounds(solids)),
     [moving, solids],
   );
-  const mover = solids.find((s) => s.part.joint && (!partId || s.part.id === partId))?.part;
-  const joint = mover?.joint;
+  const mover = solids.find((s) => s.part.joint && (!partId || s.part.id === partId));
+  const joint = mover?.part.joint;
   return (
     <div className="model-workspace canvas-model" aria-label="3D canvas" role="region">
       <ModelViewport
@@ -36,7 +36,7 @@ export default function CanvasViewport({
       />
       {joint && seconds !== undefined && (
         <div className="motion-readout">
-          {mover.name} · {displacement(joint, seconds).position.toFixed(1)}
+          {mover.part.name} · {readingAt(mover, seconds)?.position.toFixed(1)}
           {joint.kind === 'hinge' || joint.kind === 'motor' ? '°' : ' mm'}
         </div>
       )}

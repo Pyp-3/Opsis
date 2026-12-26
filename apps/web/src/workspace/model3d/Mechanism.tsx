@@ -1,8 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { simulationDuration, type ModelScene, type ModelPart } from '@opsis/schema';
-import { displacement, motionBounds, type Joint } from './motion';
+import { readingAt, motionBounds, type Joint } from './motion';
 import { ModelViewport } from './ModelViewport';
-import type { Solid } from './geometry';
+import { useContacts } from './useContacts';
+import { PhysicsPanel, showContacts } from './PhysicsPanel';
+import { explode, type Solid } from './geometry';
 
 export function JointEditor({
   part,
@@ -27,6 +29,7 @@ export function JointEditor({
           update({
             ...part,
             joint: {
+              ...(j?.responsive && !turning && { responsive: true }),
               kind,
               axis: axis === 'X' || axis === 'Y' ? axis : 'Z',
               pivot: [value('X'), value('Y'), value('Z')],
@@ -111,12 +114,16 @@ export function JointEditor({
 
 export function Mechanism({
   initialTime = 0,
+  analyze = false,
+  separation = 0,
   scene,
   onWireframe,
   solids,
   selected,
   select,
 }: {
+  analyze?: boolean | undefined;
+  separation?: number | undefined;
   initialTime?: number | undefined;
   scene: ModelScene;
   onWireframe?: ((enabled: boolean) => void) | undefined;
@@ -133,7 +140,17 @@ export function Mechanism({
     scene.town,
   );
   const t = duration ? Math.min(seconds, duration) : 0;
-  const frame = useMemo(() => motionBounds(solids, 'sweep'), [solids]);
+  const [inspect, setInspect] = useState<boolean>();
+  const active =
+    solids.length > 0 &&
+    (inspect ?? (analyze || solids.some((s) => s.part.load || s.part.joint?.responsive)));
+  const analysis = useContacts(solids, t, active && solids.length > 1);
+  const display = useMemo(() => explode(solids, separation / 100), [solids, separation]);
+  const marked = useMemo(
+    () => showContacts(display, analysis.contacts),
+    [display, analysis.contacts],
+  );
+  const frame = useMemo(() => motionBounds(display, 'sweep'), [display]);
   useEffect(() => {
     if (!playing || !duration) return;
     let last = performance.now();
@@ -157,7 +174,7 @@ export function Mechanism({
     };
   }, [playing, duration]);
   const joint = moving?.part.joint;
-  const reading = joint && displacement(joint, t);
+  const reading = moving && readingAt(moving, t);
   const unit = joint?.kind === 'slider' || joint?.kind === 'spring' ? 'mm' : '°';
   return (
     <>
@@ -165,44 +182,69 @@ export function Mechanism({
         seconds={t}
         scene={scene}
         onWireframe={onWireframe}
-        solids={solids}
+        solids={marked}
         selected={selected}
         select={select}
         frame={frame}
       />
-      {duration > 0 && (
+      {(duration > 0 || solids.length > 0) && (
         <div className="model-row model-playback">
-          <button onClick={() => play(!playing)}>{playing ? 'Pause motion' : 'Play motion'}</button>
-          <button
-            onClick={() => {
-              play(false);
-              seek(0);
-            }}
-          >
-            Reset motion
-          </button>
-          <input
-            aria-label="Simulation time"
-            type="range"
-            min={0}
-            max={duration}
-            step={0.001}
-            value={t}
-            onChange={(e) => {
-              play(false);
-              seek(e.target.valueAsNumber);
-            }}
-          />
-          <span>
-            {t.toFixed(2)} s{' '}
-            {moving && reading && (
-              <>
-                · {moving.part.name} · {reading.position.toFixed(1)} {unit} ·{' '}
-                {reading.velocity.toFixed(1)} {unit}/s
-              </>
-            )}
-          </span>
+          {solids.length > 0 && (
+            <button aria-pressed={active} onClick={() => setInspect(!active)}>
+              Physics
+            </button>
+          )}
+          {duration > 0 && (
+            <>
+              <button onClick={() => play(!playing)}>
+                {playing ? 'Pause motion' : 'Play motion'}
+              </button>
+              <button
+                onClick={() => {
+                  play(false);
+                  seek(0);
+                }}
+              >
+                Reset motion
+              </button>
+              <input
+                aria-label="Simulation time"
+                type="range"
+                min={0}
+                max={duration}
+                step={0.001}
+                value={t}
+                onChange={(e) => {
+                  play(false);
+                  seek(e.target.valueAsNumber);
+                }}
+              />
+              <span>
+                {t.toFixed(2)} s{' '}
+                {moving && reading && (
+                  <>
+                    · {moving.part.name} · {reading.position.toFixed(1)} {unit} ·{' '}
+                    {reading.velocity.toFixed(1)} {unit}/s
+                  </>
+                )}
+              </span>
+            </>
+          )}
         </div>
+      )}
+      {active && (
+        <PhysicsPanel
+          solids={solids}
+          selected={selected}
+          gravity={scene.gravity}
+          seconds={t}
+          duration={movers.length ? duration : 0}
+          analysis={analysis}
+          jump={(time) => {
+            play(false);
+            seek(time);
+          }}
+        />
       )}
     </>
   );

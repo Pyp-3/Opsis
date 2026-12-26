@@ -74,6 +74,7 @@ function partChanges({ scene, base }: Review) {
         ? (base.town ? 'Edit' : 'Add') + ' town · ' + scene.town.columns + ' × ' + scene.town.rows
         : 'Remove town',
     );
+  if (scene.gravity !== base.gravity) labels.push('Change gravity to ' + scene.gravity + ' m/s²');
   if (!!scene.wireframe !== !!base.wireframe)
     labels.push(scene.wireframe ? 'Show wireframe' : 'Shade solids');
   return labels;

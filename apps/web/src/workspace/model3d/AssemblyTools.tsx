@@ -24,7 +24,9 @@ export function AssemblyTools({
             update({ ...part, material: (e.target.value as ModelPart['material']) || undefined })
           }
         >
-          <option value="">Unspecified</option>
+          <option value="" disabled={!!part.joint?.responsive}>
+            Unspecified
+          </option>
           {Object.entries(MODEL_DENSITIES).map(([name, density]) => (
             <option key={name} value={name}>
               {name} · {density} kg/m³

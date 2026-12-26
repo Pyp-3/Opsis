@@ -1,6 +1,7 @@
+import { LoadEditor } from './LoadEditor';
 import { TownPanel } from './TownPanel';
 import { EngineeringPanel } from './EngineeringPanel';
-import { buildSolids } from './solids';
+import { sceneSolids } from './loads';
 import { useMemo, useState } from 'react';
 import { SolidTools } from './SolidTools';
 import { Pentagon, Box, Cylinder, Orbit, Trash2 } from 'lucide-react';
@@ -20,7 +21,6 @@ import {
   type Vector3,
 } from '@opsis/schema';
 import { AssemblyTools, Measurements } from './AssemblyTools';
-import { explode } from './geometry';
 import { ModelAssistant, type ModelAgents } from './ModelAssistant';
 import type { Review } from './ModelReview';
 import { Mechanism, JointEditor } from './Mechanism';
@@ -54,8 +54,7 @@ export function ModelWorkspace({
   const size = part && resolvedSize(part, visible.parts);
   const [spread, setSpread] = useState(0);
   const separation = current?.actions?.explode ?? spread;
-  const solids = useMemo(() => buildSolids(visible.parts), [visible]);
-  const display = useMemo(() => explode(solids, separation / 100), [solids, separation]);
+  const solids = useMemo(() => sceneSolids(visible), [visible]);
   function change(next: ModelScene) {
     if (!editable || !commit) return;
     const checked = ModelSceneSchema.safeParse(next);
@@ -66,9 +65,9 @@ export function ModelWorkspace({
     setError('');
     commit({ ...(board ?? createEmptyBoard('3D model', 'demo')), model3d: checked.data });
   }
-  function update(next: ModelPart) {
+  function update(next: ModelPart, gravity = scene.gravity) {
     try {
-      change(setModelPart(scene, next));
+      change(setModelPart({ ...scene, gravity }, next));
       select(next.id);
     } catch {
       setError('Check the part name and measurements. Lengths must be 0.01 to 100,000 mm.');
@@ -135,9 +134,11 @@ export function ModelWorkspace({
           onWireframe={
             editable && !preview ? (wireframe) => change({ ...scene, wireframe }) : undefined
           }
-          key={initialTime === undefined ? String(solids.some((s) => s.part.joint)) : 'sample'}
+          key={current ? 'proposal' : String(solids.some((s) => s.part.joint))}
           initialTime={initialTime}
-          solids={display}
+          solids={solids}
+          separation={separation}
+          analyze={current?.actions?.analyze}
           selected={part?.id ?? null}
           select={select}
         />
@@ -277,7 +278,10 @@ export function ModelWorkspace({
             ))}
             <SolidTools part={part} parts={visible.parts} update={update} />
             {!visible.parts.some((p) => p.operation?.tool === part.id) && (
-              <JointEditor key={JSON.stringify(part.joint)} part={part} update={update} />
+              <>
+                <JointEditor key={JSON.stringify(part.joint)} part={part} update={update} />
+                <LoadEditor part={part} gravity={visible.gravity} save={update} />
+              </>
             )}
             <AssemblyTools part={part} scene={visible} update={update} change={change} />
             {editable && !preview && (

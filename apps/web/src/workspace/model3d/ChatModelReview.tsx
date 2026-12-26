@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Mechanism } from './Mechanism';
 import { ModelReview, type Review } from './ModelReview';
-import { buildSolids } from './solids';
-import { explode } from './geometry';
+import { sceneSolids } from './loads';
 import './model.css';
 
 /** Chat and the Model editor preview the same local solids, calculations and exports. */
@@ -17,11 +16,7 @@ export default function ChatModelReview({
   finish: (decision: 'apply' | 'discard' | 'done') => void;
 }) {
   const [selected, select] = useState<string | null>(null);
-  const solids = useMemo(() => buildSolids(proposal.scene.parts), [proposal.scene]);
-  const preview = useMemo(
-    () => explode(solids, (proposal.actions?.explode ?? 0) / 100),
-    [solids, proposal.actions],
-  );
+  const solids = useMemo(() => sceneSolids(proposal.scene), [proposal.scene]);
   return createPortal(
     <section
       className="generation-review model-workspace chat-model-review"
@@ -31,7 +26,9 @@ export default function ChatModelReview({
         <Mechanism
           scene={proposal.scene}
           initialTime={proposal.actions?.simulateAt}
-          solids={preview}
+          solids={solids}
+          separation={proposal.actions?.explode}
+          analyze={proposal.actions?.analyze}
           selected={selected}
           select={select}
         />
