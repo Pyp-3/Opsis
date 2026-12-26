@@ -10,7 +10,11 @@ export function displacement(joint: Joint, seconds: number) {
   const omega = (2 * Math.PI) / period,
     phase = omega * seconds;
   if (kind === 'motor')
-    return { position: (360 * (seconds % period)) / period, velocity: 360 / period };
+    return {
+      position: (360 * (seconds % period)) / period,
+      velocity: 360 / period,
+      acceleration: 0,
+    };
   if (kind === 'spring') {
     const damping = 0.2,
       b = Math.sqrt(1 - damping * damping);
@@ -18,12 +22,37 @@ export function displacement(joint: Joint, seconds: number) {
     return {
       position: travel * (1 - decay * (Math.cos(b * phase) + (damping / b) * Math.sin(b * phase))),
       velocity: (travel * omega * decay * Math.sin(b * phase)) / b,
+      acceleration:
+        travel * omega ** 2 * decay * (Math.cos(b * phase) - (damping * Math.sin(b * phase)) / b),
     };
   }
   return {
     position: (travel * (1 - Math.cos(phase))) / 2,
     velocity: (travel * omega * Math.sin(phase)) / 2,
+    acceleration: (travel * omega ** 2 * Math.cos(phase)) / 2,
   };
+}
+
+// Incoming acceleration is in mm/s². A spring's unloaded equilibrium
+// shifts by F/k, with k=mω². A free slider starts at rest and has rigid stops.
+function stroke(solid: Solid, joint: Joint) {
+  const a = solid.axialAcceleration;
+  if (a === undefined) return joint.travel;
+  if (joint.kind === 'spring') return joint.travel + a * (joint.period / (2 * Math.PI)) ** 2;
+  return Math.sign(a) * Math.abs(joint.travel);
+}
+
+export function readingAt(solid: Solid, seconds: number) {
+  const j = solid.part.joint;
+  if (!j) return;
+  const a = solid.axialAcceleration;
+  if (a === undefined) return displacement(j, seconds);
+  const travel = stroke(solid, j);
+  if (j.kind === 'spring') return displacement({ ...j, travel }, seconds);
+  const position = (a * seconds ** 2) / 2;
+  return Math.abs(position) >= Math.abs(travel)
+    ? { position: travel, velocity: 0, acceleration: 0 }
+    : { position, velocity: a * seconds, acceleration: a };
 }
 
 export function pose(solids: Solid[], seconds: number): Solid[] {
@@ -33,11 +62,14 @@ export function pose(solids: Solid[], seconds: number): Solid[] {
     if (!part.joint || seconds === 0) return solid;
     const joint = part.joint;
     const delta: Vector3 = [0, 0, 0];
-    delta['XYZ'.indexOf(joint.axis)] = displacement(joint, seconds).position;
+    delta['XYZ'.indexOf(joint.axis)] = readingAt(solid, seconds)!.position;
     if (joint.kind === 'slider' || joint.kind === 'spring')
-      return { part, faces: mapFaces(faces, (v) => add(v, delta)) };
+      return { ...solid, faces: mapFaces(faces, (v) => add(v, delta)) };
     const pivot = add(part.position, joint.pivot);
-    return { part, faces: mapFaces(faces, (v) => add(pivot, rotate(subtract(v, pivot), delta))) };
+    return {
+      ...solid,
+      faces: mapFaces(faces, (v) => add(pivot, rotate(subtract(v, pivot), delta))),
+    };
   });
 }
 
@@ -81,12 +113,13 @@ function hingeSweep(solid: Solid, pivot: Vector3, axis: 0 | 1 | 2, travel: numbe
 
 /** Frame the entire stroke so the camera never follows the moving part. */
 export function motionBounds(solids: Solid[], framing: 'orbit' | 'sweep' = 'orbit') {
-  const envelope = solids.map(({ part, faces }): Solid => {
+  const envelope = solids.map((solid): Solid => {
+    const { part, faces } = solid;
     const j = part.joint;
     if (!j || !faces.length) return { part, faces };
     if (j.kind === 'slider' || j.kind === 'spring') {
       const shift: Vector3 = [0, 0, 0];
-      shift['XYZ'.indexOf(j.axis)] = j.travel * (j.kind === 'spring' ? 1.53 : 1);
+      shift['XYZ'.indexOf(j.axis)] = stroke(solid, j) * (j.kind === 'spring' ? 1.53 : 1);
       return { part, faces: [...faces, ...mapFaces(faces, (v) => add(v, shift))] };
     }
     const pivot = add(part.position, j.pivot);

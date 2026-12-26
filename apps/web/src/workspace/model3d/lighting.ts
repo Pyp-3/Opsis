@@ -59,7 +59,7 @@ export function shadedSurfaces(solids: Solid[], parts: ModelPart[]) {
     )
       return solid;
     return {
-      part,
+      ...solid,
       faces: primitive(
         { ...part, size: resolvedSize(part, parts) },
         undefined,

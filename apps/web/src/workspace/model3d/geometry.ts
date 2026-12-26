@@ -1,7 +1,7 @@
 import { cross, rotate, radians, type ModelPart, type Vector3 as V } from '@opsis/schema';
 
 export type Triangle = [V, V, V];
-export type Solid = { part: ModelPart; faces: Triangle[] };
+export type Solid = { part: ModelPart; faces: Triangle[]; axialAcceleration?: number };
 export const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const subtract = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const scale = (v: V, n: number): V => [v[0] * n, v[1] * n, v[2] * n];
@@ -108,7 +108,8 @@ export function explode(solids: Solid[], fraction: number): Solid[] {
   if (!fraction || solids.length < 2) return solids;
   const { center, size } = bounds(solids);
   const radius = Math.hypot(...size) * fraction * 0.45;
-  return solids.map(({ part, faces }, index) => {
+  return solids.map((solid, index) => {
+    const { part, faces } = solid;
     const fromCenter = subtract(part.position, center);
     const angle = (index * 2 * Math.PI) / solids.length;
     const axis: V =
@@ -116,6 +117,7 @@ export function explode(solids: Solid[], fraction: number): Solid[] {
     const offset = scale(axis, radius);
     // Translate the display pivot along with its faces. The saved part stays at rest.
     return {
+      ...solid,
       part: { ...part, position: add(part.position, offset) },
       faces: mapFaces(faces, (point) => add(point, offset)),
     };
