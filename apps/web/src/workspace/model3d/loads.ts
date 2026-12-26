@@ -51,20 +51,27 @@ function inertiaColumn(solid: Solid, center: V, axis: V, density: number) {
 }
 
 function dynamics(solid: Solid) {
-  const { mass, center, volume } = properties(solid);
+  const { mass, center, volume, size } = properties(solid);
   if (!mass || !center) return null;
   const { part } = solid;
   const { joint } = part;
   const turning = joint?.kind === 'hinge' || joint?.kind === 'motor';
   const axis: V = [0, 0, 0];
   if (joint) axis['XYZ'.indexOf(joint.axis)] = 1;
-  const pivot = turning ? joint.pivot : zero;
+  // For a beam, reactions are taken at the clamp. The elastic model
+  // idealizes external and transferred loads at the free face center.
+  const end: V = [0, 0, 0];
+  if (part.elasticity) {
+    const i = 'XYZ'.indexOf(part.elasticity.axis);
+    end[i] = size[i]! * (part.elasticity.fixed === 'negative' ? 0.5 : -0.5);
+  }
+  const pivot = turning ? joint.pivot : scale(end, -1);
   return {
     mass,
     axis,
     turning,
     arm: subtract(subtract(center, part.position), pivot),
-    appliedArm: subtract(part.load?.offset ?? zero, pivot),
+    appliedArm: subtract(part.elasticity ? end : (part.load?.offset ?? zero), pivot),
     inertia: turning ? inertiaColumn(solid, center, axis, mass / volume) : zero,
   };
 }
@@ -94,7 +101,8 @@ export function loadAt(solid: Solid, seconds: number, gravity = EARTH_GRAVITY) {
   const force = subtract(subtract(required, applied), transferred);
   const inertia = rotate(body.inertia, angle);
   const spin = add(scale(inertia, accel), scale(cross(axis, inertia), rate ** 2));
-  const moment = add(spin, subtract(cross(arm, required), cross(point, applied)));
+  const endLoad = solid.part.elasticity ? add(applied, transferred) : applied;
+  const moment = add(spin, subtract(cross(arm, required), cross(point, endLoad)));
   const effort = dot(axis, turning ? moment : force);
   return {
     mass,
