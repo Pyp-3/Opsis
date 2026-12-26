@@ -420,6 +420,7 @@ it('guides town requests to the 3D scene and repairs an out-of-range proposal on
   expect(complete).toHaveBeenCalledTimes(2);
   expect(sent(complete).system).toContain('modelEdits.town');
   expect(sent(complete).session?.resumeSystem).toContain('modelEdits.town');
+  expect(sent(complete).session?.resumeSystem).toContain('actions.analyze');
 });
 
 it('builds a minimal town in demo Chat and updates its simulation in the Model assistant', async () => {
@@ -548,3 +549,35 @@ it.each([
     expect(result.json().modelProposal.scene.parts[0].joint.axis).toBe(axis);
   },
 );
+
+it('proposes a load-driven drop in Chat and checks collisions without changing the scene', async () => {
+  const { app } = setup();
+  const request = (prompt: string, data: object) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/boards/generate',
+      payload: { agent: 'demo', prompt, ...data },
+    });
+  const drop = await request('Build a drop test', { modelBase: { version: 1, parts: [] } });
+  const proposal = drop.json().modelProposal;
+  expect(proposal).toMatchObject({
+    actions: { analyze: true, simulateAt: 0.1 },
+    scene: {
+      parts: [
+        {
+          material: 'steel',
+          joint: { kind: 'slider', axis: 'Y', responsive: true },
+          load: { force: [0, -10, 0] },
+        },
+        { name: 'Landing pad' },
+      ],
+    },
+  });
+  const scene = proposal.scene;
+  const query = await request('Check collisions at 0.25 s', { modelEdit: { scene } });
+  expect(query.json()).toMatchObject({ scene, actions: { analyze: true, simulateAt: 0.25 } });
+  const cleared = await request('Clear load', {
+    modelEdit: { scene, selected: scene.parts[0].id },
+  });
+  expect(cleared.json().scene.parts[0].load).toBeUndefined();
+});

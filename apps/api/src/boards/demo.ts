@@ -16,7 +16,7 @@ import {
   boundChatMemory,
   applySketchEdits,
 } from '@opsis/schema';
-import { exampleEdits } from './model-examples.js';
+import { dropTest, exampleEdits } from './model-examples.js';
 import { outcome, type AgentWork } from './transport.js';
 
 /**
@@ -145,10 +145,11 @@ function demoFocusEdits(input: BoardRequest): FocusEdits | null {
 }
 
 export async function demoBoard(input: BoardRequest, context: Parameters<AgentWork>[0]) {
+  const drop = dropTest(input.prompt);
   const town = input.modelBase && exampleTown(input.prompt, input.modelBase);
   if (
     input.modelBase &&
-    (town || /\b(?:build|make|create|add)\b.*\bhinged bracket\b/i.test(input.prompt))
+    (town || drop || /\b(?:build|make|create|add)\b.*\bhinged bracket\b/i.test(input.prompt))
   ) {
     try {
       const modelProposal = proposeModel(
@@ -156,10 +157,12 @@ export async function demoBoard(input: BoardRequest, context: Parameters<AgentWo
         town ?? exampleEdits(input.prompt, { scene: input.modelBase }),
       );
       return outcome(200, {
-        title: town ? 'Miniature town' : 'Hinged bracket',
+        title: town ? 'Miniature town' : drop ? 'Drop test' : 'Hinged bracket',
         description: town
           ? 'A procedural grid of streets and buildings.'
-          : 'A plate with a bore pivots on its left edge.',
+          : drop
+            ? 'A steel cube falling toward a pine pad.'
+            : 'A plate with a bore pivots on its left edge.',
         modelProposal,
         turn: demoTurn(input, modelProposal.reply),
       });

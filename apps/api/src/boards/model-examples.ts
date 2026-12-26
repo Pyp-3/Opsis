@@ -79,6 +79,38 @@ function bracket(id: string, material: ModelPart['material'], motion?: Joint['ki
   ];
 }
 
+export function dropTest(prompt: string) {
+  return /\b(?:build|make|create|add)\b.*\bdrop test\b/i.test(prompt);
+}
+
+function dropParts(id: string): ModelPart[] {
+  return [
+    {
+      ...modelPart(id, 'box', 0),
+      name: 'Steel cube',
+      material: 'steel',
+      size: [100, 100, 100],
+      position: [0, 350, 0],
+      joint: {
+        kind: 'slider',
+        axis: 'Y',
+        pivot: [0, 0, 0],
+        period: 1,
+        travel: 450,
+        responsive: true,
+      },
+      load: { force: [0, -10, 0], offset: [0, 0, 0] },
+    },
+    {
+      ...modelPart(id + '-pad', 'box', 1),
+      name: 'Landing pad',
+      material: 'pine',
+      size: [400, 20, 300],
+      position: [0, -10, 0],
+    },
+  ];
+}
+
 // A small vocabulary of repeatable examples. Every example passes through the
 // same batch validation and preview as a configured provider's proposal.
 export function exampleEdits(text: string, { scene, selected, attached }: Edit): ModelEdits {
@@ -98,7 +130,9 @@ export function exampleEdits(text: string, { scene, selected, attached }: Edit):
     actions.inspect = part && /selected|this part/.test(prompt) ? { part: part.id } : {};
   if (/distance/.test(prompt) && part)
     actions.inspect = { part: part.id, distanceTo: secondSolid(parts, part).id };
-  if (/simulat/.test(prompt))
+  if (/collision|contact|interference|torque|reaction|\bloads?\b|\bforces?\b|physics/.test(prompt))
+    actions.analyze = true;
+  if (/simulat/.test(prompt) || (actions.analyze && /\d\s*s\b/.test(prompt)))
     actions.simulateAt = Number(prompt.match(/(\d+(?:\.\d+)?)\s*s\b/)?.[1] ?? 1);
   if (/explode/.test(prompt)) actions.explode = Number(prompt.match(/(\d+)%/)?.[1] ?? 60);
   const edits: ModelEdits = {
@@ -120,7 +154,15 @@ export function exampleEdits(text: string, { scene, selected, attached }: Edit):
     return edits;
   const height = Number(prompt.match(/\d+(?:\.\d+)?/)?.[0]);
   let index = parts.length;
-  while (parts.some((p) => p.id === 'demo-' + index || p.id === 'demo-' + index + '-bore')) index++;
+  while (
+    parts.some(
+      (p) =>
+        p.id === 'demo-' + index ||
+        p.id === 'demo-' + index + '-bore' ||
+        p.id === 'demo-' + index + '-pad',
+    )
+  )
+    index++;
   const id = 'demo-' + index;
   const move = prompt.match(/move assembly ([-+]?\d+(?:\.\d+)?)\s*(?:mm\s*)?([xyz])/);
   if (/^(remove|delete|clear)\b/.test(prompt)) {
@@ -131,6 +173,7 @@ export function exampleEdits(text: string, { scene, selected, attached }: Edit):
     const field = /^(joint|hinge|spring|slider|motor)$/.test(target) ? 'joint' : target;
     if (
       field === 'joint' ||
+      field === 'load' ||
       field === 'link' ||
       field === 'operation' ||
       field === 'assembly' ||
@@ -144,7 +187,12 @@ export function exampleEdits(text: string, { scene, selected, attached }: Edit):
     } else throw new Error('Specify the selected part or the property to clear.');
     return edits;
   }
-  if (move && part?.assembly) {
+  if (!attached && dropTest(prompt)) {
+    edits.upsert = dropParts(id);
+    edits.actions = { simulateAt: 0.1, ...actions, analyze: true };
+    edits.reply =
+      'The steel cube drops under scene gravity and a 10 N downward force. Scan motion to find its first contact with the pad. Contact does not stop the simulation.';
+  } else if (move && part?.assembly) {
     const delta: Vector3 = [0, 0, 0];
     delta['xyz'.indexOf(move[2]!)] = Number(move[1]);
     edits.moves = [{ assembly: part.assembly, delta }];

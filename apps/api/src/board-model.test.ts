@@ -94,6 +94,10 @@ it('instructs the provider about solid modelling and local actions and repairs a
   const system = complete.mock.calls[0]![0].system;
   for (const rule of [
     'counterclockwise',
+    'actions.analyze',
+    'joint.responsive',
+    'gravity',
+    'offset',
     'subtract',
     'intersect',
     'ratio',
