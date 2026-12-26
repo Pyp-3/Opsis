@@ -45,7 +45,9 @@ export function reportedUsage(
     cachedInputTokens: count(
       provider === 'codex' ? usage.cached_input_tokens : usage.cache_read_input_tokens,
     ),
-    cacheWriteTokens: count(usage.cache_creation_input_tokens),
+    cacheWriteTokens: count(
+      provider === 'codex' ? usage.cache_write_input_tokens : usage.cache_creation_input_tokens,
+    ),
     estimatedCostUSD: typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : null,
   };
 }

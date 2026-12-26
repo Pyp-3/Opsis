@@ -5,6 +5,21 @@ import { readHarnessConfig } from './config';
 import { modelSettingsProblem } from '@opsis/schema';
 
 describe('provider measurements and limits', () => {
+  it('keeps Codex cache writes separate from cached input and preserves reported zero', () => {
+    const read = progressReader('codex');
+    for (const writes of [54, 0, -1]) {
+      const event = {
+        type: 'turn.completed',
+        usage: { cached_input_tokens: 260, cache_write_input_tokens: writes },
+      };
+      expect(read(JSON.stringify(event))).toMatchObject([
+        {
+          type: 'usage',
+          usage: { cachedInputTokens: 260, cacheWriteTokens: writes < 0 ? null : writes },
+        },
+      ]);
+    }
+  });
   it('retains true zero, missing values and separate cache counters', () => {
     const read = progressReader('claude');
     expect(

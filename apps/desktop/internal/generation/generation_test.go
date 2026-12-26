@@ -66,7 +66,7 @@ func (f *fakeRunner) Run(_ context.Context, request harness.Request, onLine func
 	}
 	if onLine != nil {
 		onLine(`{"type":"turn.started"}`)
-		onLine(`{"type":"turn.completed","usage":{"input_tokens":0,"output_tokens":8,"cached_input_tokens":0}}`)
+		onLine(`{"type":"turn.completed","usage":{"input_tokens":0,"output_tokens":8,"cached_input_tokens":0,"cache_write_input_tokens":54}}`)
 	}
 	graph := f.graph
 	if f.invalidFirst && f.attempts == 1 {
@@ -229,6 +229,9 @@ func TestConfiguredPathRequestLimitAndUsage(t *testing.T) {
 	})
 	if err != nil || generated.Status != 200 || len(measurements) != 1 || !strings.Contains(string(measurements[0]), "\"inputTokens\":0") {
 		t.Fatalf("reported usage: %v %s %s", err, generated.Body, measurements)
+	}
+	if !strings.Contains(string(measurements[0]), `"cacheWriteTokens":54`) {
+		t.Fatalf("Codex cache writes missing from usage: %s", measurements[0])
 	}
 }
 
