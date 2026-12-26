@@ -64,3 +64,27 @@ export function axisProblem(prompt: string, before: ModelScene, after: ModelScen
     return `Align all three cylinders along ${axis}: use rotation ${rotation} for shaft, wheel and axial bore and put the motor on the bored wheel ${wheel.id}, axis ${axis}. Keep local sizes [diameter,length,diameter] before rotation. The shaft must fit the bore and the cut must span the wheel width.`;
   }
 }
+
+// A prescribed spring with zero travel never moves, even under an applied
+// force. Restrict the repair to a changed spring and explicit loaded motion.
+export function springProblem(prompt: string, before: ModelScene, after: ModelScene) {
+  if (
+    !/\bspring\b/i.test(prompt) ||
+    !/\bunloaded (travel|equilibrium|position)\b/i.test(prompt) ||
+    !/\b(motion|move|deflect|displacement|respond|response)\b/i.test(prompt) ||
+    /\b(prescribed|fixed|ignore|disable|without|static)\b/i.test(prompt)
+  )
+    return;
+  const springs = after.parts.filter((p) => p.joint?.kind === 'spring');
+  const part = springs[0];
+  if (springs.length !== 1 || !part?.joint || part.joint.responsive || !part.load || !part.material)
+    return;
+  const old = before.parts.find((p) => p.id === part.id);
+  if (JSON.stringify(old?.joint) === JSON.stringify(part.joint)) return;
+  if (part.load.force[axes.indexOf(part.joint.axis)] !== 0)
+    return (
+      'Set joint.responsive:true on ' +
+      part.id +
+      ' for motion under load from the unloaded spring equilibrium.'
+    );
+}

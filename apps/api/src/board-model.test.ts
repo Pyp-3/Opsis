@@ -277,3 +277,36 @@ it.each(['across the shaft', 'motor on shaft', 'shaft too wide for bore'])(
     expect(result.json().scene.parts[2].rotation).toEqual([0, 0, -90]);
   },
 );
+
+it('repairs a spring that would ignore an explicitly requested unloaded equilibrium and force', async () => {
+  const complete = vi.fn(async (request: LLMRequest) =>
+    JSON.stringify({
+      reply: 'Loaded spring',
+      remove: [],
+      gravity: 0,
+      upsert: [
+        {
+          id: 'base',
+          material: 'steel',
+          load: { force: [0, -10, 0], offset: [0, 0, 0] },
+          joint: {
+            kind: 'spring',
+            axis: 'Y',
+            travel: 0,
+            pivot: [0, 0, 0],
+            period: 0.4,
+            responsive: request.user.includes('joint.responsive:true'),
+          },
+        },
+      ],
+      actions: { simulateAt: 0.2, analyze: true },
+    }),
+  );
+  const response = await run(
+    complete,
+    'Replace the slider with a vertical damped spring, 0 mm unloaded travel. Keep the load and show motion.',
+  );
+  expect(response.statusCode).toBe(200);
+  expect(response.json().scene.parts[0].joint.responsive).toBe(true);
+  expect(complete).toHaveBeenCalledTimes(2);
+});
