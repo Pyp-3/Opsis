@@ -293,17 +293,8 @@ func Complete(ctx context.Context, runner Runner, input Completion, argumentsFor
 		if len(input.Files) > 0 {
 			return "", Error("provider_attachment")
 		}
-		home, _ := os.UserHomeDir()
-		entries, err := os.ReadDir(filepath.Join(home, ".grok"))
-		if err != nil && !os.IsNotExist(err) {
-			return "", Error("harness_config")
-		}
-		for _, entry := range entries {
-			switch entry.Name() {
-			case "auth.json", "sessions", "logs", "downloads", "bin", "cache":
-			default:
-				return "", Error("harness_config")
-			}
+		if err := checkGrokConfig(); err != nil {
+			return "", err
 		}
 	}
 	if input.Provider == "kimi" {
@@ -418,4 +409,20 @@ func NodePath(directory string) string {
 		name += ".exe"
 	}
 	return filepath.Join(directory, name)
+}
+
+func checkGrokConfig() error {
+	home, _ := os.UserHomeDir()
+	entries, err := os.ReadDir(filepath.Join(home, ".grok"))
+	if err != nil && !os.IsNotExist(err) {
+		return Error("harness_config")
+	}
+	for _, entry := range entries {
+		switch entry.Name() {
+		case "auth.json", "sessions", "logs", "downloads", "bin", "cache":
+		default:
+			return Error("harness_config")
+		}
+	}
+	return nil
 }

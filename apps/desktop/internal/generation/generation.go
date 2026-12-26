@@ -159,6 +159,9 @@ func (e *Engine) execute(ctx context.Context, method string, args []string, prog
 			Stdin           string            `json:"stdin"`
 			Environment     map[string]string `json:"environment"`
 			UntilResponseID *int              `json:"untilResponseId"`
+			AlsoWaitForID   *int              `json:"alsoWaitForId"`
+			UntilControlID  string            `json:"untilControlId"`
+			Provider        string            `json:"provider"`
 			TimeoutMs       int               `json:"timeoutMs"`
 		}
 		if json.Unmarshal([]byte(raw), &input) != nil || !approved[input.Executable] {
@@ -170,7 +173,8 @@ func (e *Engine) execute(ctx context.Context, method string, args []string, prog
 			Stdin:           input.Stdin,
 			Environment:     input.Environment,
 			UntilResponseID: input.UntilResponseID,
-			Timeout:         time.Duration(input.TimeoutMs) * time.Millisecond,
+			AlsoWaitForID:   input.AlsoWaitForID, UntilControlID: input.UntilControlID, Provider: input.Provider,
+			Timeout: time.Duration(input.TimeoutMs) * time.Millisecond,
 		})
 		return response(map[string]string{"stdout": output}, err)
 	})

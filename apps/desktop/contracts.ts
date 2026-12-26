@@ -1,5 +1,6 @@
 import {
   BoardChatWriteSchema,
+  ProviderModelRequestSchema,
   CollectionBundleSchema,
   CollectionSharingSchema,
   prepareCollectionImport,
@@ -52,6 +53,7 @@ import { z } from 'zod';
 import { PERSISTENCE_MIGRATIONS } from '../api/src/persistence/migrations';
 
 const parsers = {
+  modelRequest: ProviderModelRequestSchema,
   chatWrite: BoardChatWriteSchema,
   collectionBundle: CollectionBundleSchema,
   collectionSharing: CollectionSharingSchema,

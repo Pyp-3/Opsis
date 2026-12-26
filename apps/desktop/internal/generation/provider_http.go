@@ -30,15 +30,15 @@ func (s *providerSession) send(ctx context.Context, input providerRequest) (json
 	origin := ""
 	switch input.Provider {
 	case "kimi":
-		if input.Path == "/v1/chat/completions" && input.Method == "POST" {
+		if (input.Path == "/v1/chat/completions" && input.Method == "POST") || (input.Method == "GET" && input.Path == "/v1/models") {
 			origin = "https://api.moonshot.ai"
 		}
 	case "grok":
-		if input.Path == "/v1/responses" && input.Method == "POST" {
+		if (input.Path == "/v1/responses" && input.Method == "POST") || (input.Method == "GET" && input.Path == "/v1/language-models") {
 			origin = "https://api.x.ai"
 		}
 	case "antigravity":
-		if interactionPath.MatchString(input.Path) && (input.Method == "GET" || input.Method == "POST") {
+		if (interactionPath.MatchString(input.Path) && (input.Method == "GET" || input.Method == "POST")) || (input.Method == "GET" && input.Path == "/v1beta/models?pageSize=250") {
 			origin = "https://generativelanguage.googleapis.com"
 		}
 	}

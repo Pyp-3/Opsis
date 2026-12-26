@@ -22,6 +22,26 @@ func (s *Server) EnableGeneration(engine *generation.Engine) {
 		}
 		return nil
 	}
+	catalogues := engine.ModelCatalogues()
+	s.handle("POST /v1/providers/models", func(w http.ResponseWriter, r *http.Request) error {
+		if err := member(r); err != nil {
+			return err
+		}
+		body, err := rawBody(w, r, 1024)
+		if err != nil {
+			return err
+		}
+		query, err := s.contracts.Apply("modelRequest", body)
+		if err != nil {
+			return invalidBody(err, "Choose a supported provider and connection.")
+		}
+		result, err := catalogues(r.Context(), query)
+		if err != nil {
+			return failure(503, "Model discovery unavailable.")
+		}
+		writeJSON(w, 200, result)
+		return nil
+	})
 	s.handle("GET /v1/providers/limits", func(w http.ResponseWriter, r *http.Request) error {
 		if err := member(r); err != nil {
 			return err

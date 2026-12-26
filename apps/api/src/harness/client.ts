@@ -171,18 +171,7 @@ export class HarnessLLMClient implements LLMClient {
       throw new HarnessError('provider_attachment');
     if (this.config.provider === 'grok') {
       if (files.length) throw new HarnessError('provider_attachment');
-      const entries = await readdir(
-        join(this.env.USERPROFILE || this.env.HOME || homedir(), '.grok'),
-      ).catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return [];
-        throw new HarnessError('harness_config');
-      });
-      if (
-        entries.some(
-          (name) => !['auth.json', 'sessions', 'logs', 'downloads', 'bin', 'cache'].includes(name),
-        )
-      )
-        throw new HarnessError('harness_config');
+      await checkGrokConfig(this.env);
     }
     if (this.config.provider === 'kimi') {
       if (files.length) throw new HarnessError('provider_attachment');
@@ -338,4 +327,19 @@ export function versionRunRequest(
     maxStdoutBytes: 4 * 1024,
     maxStderrBytes: 4 * 1024,
   };
+}
+
+export async function checkGrokConfig(env: NodeJS.ProcessEnv) {
+  const entries = await readdir(join(env.USERPROFILE || env.HOME || homedir(), '.grok')).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw new HarnessError('harness_config');
+    },
+  );
+  if (
+    entries.some(
+      (name) => !['auth.json', 'sessions', 'logs', 'downloads', 'bin', 'cache'].includes(name),
+    )
+  )
+    throw new HarnessError('harness_config');
 }

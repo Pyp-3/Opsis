@@ -23,6 +23,11 @@ import { registerRender } from './render.js';
 import { serverModeFromEnv, WEB_APP_CSP, type ServerMode } from './server-mode.js';
 import { kokoroEngine, registerSpeech, type SpeechEngine } from './speech.js';
 import { narrationAccess } from './narration-access.js';
+import {
+  localModelDiscovery,
+  registerProviderModels,
+  type ModelDiscovery,
+} from './provider-models';
 import { ProviderKeys, registerProviderKeys } from './provider-keys';
 import { localBoardClient } from './boards/client';
 import { fileThreadSessionCleaner, type ThreadSessionCleaner } from './cli-sessions.js';
@@ -50,6 +55,7 @@ export type BuildAppOptions = FastifyServerOptions & {
   serverMode?: ServerMode | null;
   /** Reads a provider's limits without a model call; defaults to the host's own CLIs. */
   limitChecker?: LimitChecker;
+  modelDiscovery?: ModelDiscovery;
 };
 
 function errorResponse(code: string, message: string, stage: string, retryable = false) {
@@ -126,6 +132,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     removeThreadSessions = fileThreadSessionCleaner(DEFAULT_SESSION_ROOT),
     serverMode = serverModeFromEnv(),
     limitChecker = localLimitChecker(),
+    modelDiscovery,
     ...fastifyOptions
   } = options;
   const app = Fastify({
@@ -166,6 +173,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   registerGuestAccess(app, store);
   registerProviderKeys(app, providerKeys);
   registerProviderLimits(app, limits);
+  registerProviderModels(app, modelDiscovery ?? localModelDiscovery(providerKeys));
   // Generation spends the instance's API/CLI quota: only signed-in people may start it.
   // Checks use the matched route: the router decodes paths, so `/v1/boards/%67enerate` is
   // `/v1/boards/generate` too.

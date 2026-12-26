@@ -16,6 +16,9 @@ type LimitCheck struct {
 	Environment map[string]string
 	// UntilResponseID keeps stdin open until the JSON-RPC response with this ID arrives.
 	UntilResponseID *int
+	AlsoWaitForID   *int
+	UntilControlID  string
+	Provider        string
 	Timeout         time.Duration
 }
 
@@ -26,8 +29,16 @@ func CheckLimits(ctx context.Context, runner Runner, check LimitCheck) (string, 
 		return "", Error("harness_missing")
 	}
 	defer os.RemoveAll(directory)
+	if check.Provider == "grok" {
+		if err := checkGrokConfig(); err != nil {
+			return "", err
+		}
+	}
 	environment := ChildEnvironment()
 	for key, value := range check.Environment {
+		if value == "." {
+			value = directory
+		}
 		environment = append(environment, key+"="+value)
 	}
 	request := Request{
@@ -41,13 +52,31 @@ func CheckLimits(ctx context.Context, runner Runner, check LimitCheck) (string, 
 		MaxOutput:   2_000_000,
 		MaxError:    2_000_000,
 	}
-	if check.UntilResponseID != nil {
-		id := *check.UntilResponseID
+	if check.UntilResponseID != nil || check.UntilControlID != "" {
+		waiting := map[int]bool{}
+		for _, id := range []*int{check.UntilResponseID, check.AlsoWaitForID} {
+			if id != nil {
+				waiting[*id] = true
+			}
+		}
 		request.Until = func(line string) bool {
 			var message struct {
-				ID *int `json:"id"`
+				ID       *int   `json:"id"`
+				Type     string `json:"type"`
+				Response struct {
+					RequestID string `json:"request_id"`
+				} `json:"response"`
 			}
-			return json.Unmarshal([]byte(line), &message) == nil && message.ID != nil && *message.ID == id
+			if json.Unmarshal([]byte(line), &message) != nil {
+				return false
+			}
+			if check.UntilControlID != "" {
+				return message.Type == "control_response" && message.Response.RequestID == check.UntilControlID
+			}
+			if message.ID != nil {
+				delete(waiting, *message.ID)
+			}
+			return len(waiting) == 0
 		}
 	}
 	return runner.Run(ctx, request, nil)

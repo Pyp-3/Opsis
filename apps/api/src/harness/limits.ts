@@ -22,6 +22,8 @@ export type LimitCheck = {
   environment: Record<string, string>;
   /** Stop the process once a stdout line is the JSON-RPC response with this ID. */
   untilResponseId: number | null;
+  alsoWaitForId?: number;
+  untilControlId?: string;
   timeoutMs: number;
 };
 

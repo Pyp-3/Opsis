@@ -1,4 +1,5 @@
 import { checkAgent } from '../api/src/boards/check-agent';
+import { catalogueProblem, discoverModels } from '../api/src/providers/catalogue';
 import { providerApiClient } from '../api/src/providers/api-client';
 import { providerWorkspaceFiles, providerEnvironment } from '../api/src/harness/provider-workspace';
 import { generateBoard } from '../api/src/boards/generate';
@@ -21,6 +22,7 @@ import {
   boardOutputSchema,
   modelSettingsProblem,
   LimitProviderSchema,
+  ProviderModelRequestSchema,
   ProviderLimitsSchema,
   mergeProviderLimits,
 } from '../../packages/schema/src/index';
@@ -235,4 +237,27 @@ export async function checkLimits(provider: string): Promise<string> {
 export async function mergeLimits(previous: string, next: string): Promise<string> {
   const known = previous ? ProviderLimitsSchema.parse(JSON.parse(previous)) : null;
   return JSON.stringify(mergeProviderLimits(known, ProviderLimitsSchema.parse(JSON.parse(next))));
+}
+
+export async function providerModels(input: string, checks: string): Promise<string> {
+  const query = ProviderModelRequestSchema.parse(JSON.parse(input));
+  if (checks === 'off') return JSON.stringify(catalogueProblem('off'));
+  const agent = query.provider;
+  const catalogue = await discoverModels(
+    query,
+    async (check) => {
+      const prepared = result<{ executable: string; version: string }>(
+        nativePrepareClient(agent, ''),
+      );
+      parseVersion(agent === 'antigravity' ? 'agy' : agent, prepared.version);
+      return result<{ stdout: string }>(
+        nativeLimitCheck(
+          JSON.stringify({ executable: prepared.executable, provider: agent, ...check }),
+        ),
+      ).stdout;
+    },
+    query.connection === 'api' ? nativeProviderKey(agent) : undefined,
+    async (request) => result(nativeProviderHttp(JSON.stringify(request))),
+  );
+  return JSON.stringify(catalogue);
 }

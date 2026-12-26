@@ -19,6 +19,7 @@ export * from './board-review';
 
 export * from './provider-usage';
 export * from './provider-limits';
+export * from './provider-models';
 export * from './board-groups';
 export * from './document-import';
 export * from './board-comparison';

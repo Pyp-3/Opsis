@@ -1,6 +1,3 @@
-import { chmod, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
@@ -11,12 +8,10 @@ import {
   type ProviderLimits,
   type ProviderLimitsResponse,
 } from '@opsis/schema';
-import { resolveAgentExecutable } from './cli-executable.js';
-import { childEnvironment, validateExecutable, versionRunRequest } from './harness/client.js';
+import { runMetadataCheck } from './harness/metadata';
 import { HarnessError } from './harness/errors.js';
-import { isResponseLine, limitCheck, limitsFromCheckOutput } from './harness/limits.js';
+import { limitCheck, limitsFromCheckOutput } from './harness/limits.js';
 import { SpawnProcessRunner } from './harness/runner.js';
-import { parseVersion } from './harness/version.js';
 import type { ProcessRunner } from './harness/types.js';
 import type { BoardClientFactory } from './boards/client.js';
 
@@ -140,33 +135,8 @@ export function localLimitChecker(
   return async (provider) => {
     // Checks use the host's real CLI logins; test servers turn them off.
     if (env.OPSIS_LIMIT_CHECKS === 'off') throw new LimitChecksOff();
-    const executable = await validateExecutable(await resolveAgentExecutable(provider, { env }), {
-      allowedPaths: [await resolveAgentExecutable(provider, { env })],
-    });
-    const directory = await mkdtemp(join(tmpdir(), 'opsis-limits-'));
-    try {
-      await chmod(directory, 0o700);
-      const version = await runner.run(versionRunRequest(executable, directory, env));
-      parseVersion(provider, version.stdout);
-      const check = limitCheck(provider);
-      const result = await runner.run({
-        executable,
-        args: check.args,
-        stdin: check.stdin,
-        cwd: directory,
-        env: { ...childEnvironment(env), ...check.environment },
-        timeoutMs: check.timeoutMs,
-        maxStdinBytes: 4096,
-        maxStdoutBytes: 2_000_000,
-        maxStderrBytes: 2_000_000,
-        ...(check.untilResponseId === null
-          ? {}
-          : { untilLine: (line: string) => isResponseLine(line, check.untilResponseId!) }),
-      });
-      return limitsFromCheckOutput(provider, result.stdout, clock());
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
+    const stdout = await runMetadataCheck(provider, limitCheck(provider), runner, env);
+    return limitsFromCheckOutput(provider, stdout, clock());
   };
 }
 
