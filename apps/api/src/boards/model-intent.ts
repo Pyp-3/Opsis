@@ -36,21 +36,22 @@ export function axisProblem(prompt: string, before: ModelScene, after: ModelScen
   if (
     !shaft ||
     !/\baxial bore\b/i.test(prompt) ||
-    !/\b(?:around|about) (?:the |its )?shaft\b/i.test(prompt)
+    !/\b(?:rotate|spin|turn) (?:the )?wheel (?:around|about) (?:the |its )?shaft\b/i.test(prompt)
   )
     return;
   const cylinders = added.filter((p) => p.shape === 'cylinder');
-  const wheel = cylinders.find(
-    (p) => p.joint?.kind === 'motor' && p.operation?.kind === 'subtract',
-  );
+  const bored = cylinders.filter((p) => p.operation?.kind === 'subtract');
+  const wheel = bored.length === 1 ? bored[0] : undefined;
   if (cylinders.length !== 3 || !wheel || !cylinders.some((p) => p.id === wheel.operation?.tool))
     return;
   const axis = axes.find((a) => a === shaft[1]?.toUpperCase());
   if (
     axis &&
-    (wheel.joint?.axis !== axis || cylinders.some((p) => worldAxis([0, 1, 0], p.rotation) !== axis))
+    (wheel.joint?.kind !== 'motor' ||
+      wheel.joint.axis !== axis ||
+      cylinders.some((p) => worldAxis([0, 1, 0], p.rotation) !== axis))
   ) {
     const rotation = { X: '[0,0,90]', Y: '[0,0,0]', Z: '[90,0,0]' }[axis];
-    return `Align all three cylinders along ${axis}: use rotation ${rotation} for shaft, wheel and axial bore and motor axis ${axis}.`;
+    return `Align all three cylinders along ${axis}: use rotation ${rotation} for shaft, wheel and axial bore and put the motor on the bored wheel ${wheel.id}, axis ${axis}.`;
   }
 }
