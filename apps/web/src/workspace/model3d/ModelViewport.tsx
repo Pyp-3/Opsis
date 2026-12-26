@@ -1,19 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { Focus, Plus, Minus } from 'lucide-react';
 import type { Solid, bounds } from './geometry';
-import { homeView, renderModel } from './project';
+import { paintWireframe } from './wireframe';
+import type { ModelScene } from '@opsis/schema';
+import { homeView, projection, renderModel } from './project';
 
 export function ModelViewport({
+  scene,
+  onWireframe,
   solids,
   frame,
   selected,
   select,
 }: {
+  scene: ModelScene;
+  onWireframe?: ((enabled: boolean) => void) | undefined;
   solids: Solid[];
   frame: ReturnType<typeof bounds>;
   selected: string | null;
   select: (id: string | null) => void;
 }) {
+  const [override, setOverride] = useState<boolean | null>(null);
+  const wireframe = (!onWireframe ? override : null) ?? scene.wireframe ?? false;
   const canvas = useRef<HTMLCanvasElement>(null);
   const hit = useRef<Int16Array | null>(null);
   const [view, setView] = useState(homeView);
@@ -33,7 +41,15 @@ export function ModelViewport({
       element.height = Math.max(1, Math.round(h * ratio));
       const image = context.createImageData(element.width, element.height);
       hit.current = renderModel(solids, view, image, selected, frame);
-      context.putImageData(image, 0, 0);
+      if (wireframe)
+        paintWireframe(
+          context,
+          solids,
+          projection(solids, view, element.width, element.height, frame).project,
+          selected,
+          ratio,
+        );
+      else context.putImageData(image, 0, 0);
     }
     paint();
     let w0 = element.clientWidth,
@@ -47,7 +63,7 @@ export function ModelViewport({
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [solids, selected, view, frame]);
+  }, [solids, selected, view, frame, wireframe]);
   return (
     <div className="model-viewport">
       <canvas
@@ -99,6 +115,12 @@ export function ModelViewport({
         }}
       />
       <div className="model-views" role="group" aria-label="Camera">
+        <button
+          aria-pressed={wireframe}
+          onClick={() => (onWireframe ? onWireframe(!wireframe) : setOverride(!wireframe))}
+        >
+          Wireframe
+        </button>
         <button title="Fit model" aria-label="Fit model" onClick={() => setView(homeView)}>
           <Focus size={16} />
         </button>

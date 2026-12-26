@@ -117,3 +117,11 @@ it.each([
   expect(() => proposeModel(scene, { ...edit, ...invalid })).toThrow();
   expect(JSON.stringify(scene)).toBe(before);
 });
+
+it('retains the chosen wireframe view while editing a solid', () => {
+  const viewed = proposeModel(scene, { ...edit, wireframe: true }).scene;
+  expect(
+    proposeModel(viewed, { ...edit, upsert: [{ id: 'base', name: 'Support' }] }).scene.wireframe,
+  ).toBe(true);
+  expect(proposeModel(viewed, { ...edit, wireframe: false }).scene.wireframe).toBe(false);
+});

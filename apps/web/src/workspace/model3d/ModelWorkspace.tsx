@@ -124,6 +124,10 @@ export function ModelWorkspace({
           )}
         </div>
         <Mechanism
+          scene={visible}
+          onWireframe={
+            editable && !preview ? (wireframe) => change({ ...scene, wireframe }) : undefined
+          }
           key={initialTime === undefined ? String(solids.some((s) => s.part.joint)) : 'sample'}
           initialTime={initialTime}
           solids={display}

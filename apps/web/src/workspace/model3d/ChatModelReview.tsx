@@ -29,6 +29,7 @@ export default function ChatModelReview({
     >
       <div className="model-main">
         <Mechanism
+          scene={proposal.scene}
           initialTime={proposal.actions?.simulateAt}
           solids={preview}
           selected={selected}

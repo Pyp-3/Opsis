@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { simulationDuration, type ModelPart } from '@opsis/schema';
+import { simulationDuration, type ModelScene, type ModelPart } from '@opsis/schema';
 import { displacement, motionBounds, pose, type Joint } from './motion';
 import { ModelViewport } from './ModelViewport';
 import type { Solid } from './geometry';
@@ -111,11 +111,15 @@ export function JointEditor({
 
 export function Mechanism({
   initialTime = 0,
+  scene,
+  onWireframe,
   solids,
   selected,
   select,
 }: {
   initialTime?: number | undefined;
+  scene: ModelScene;
+  onWireframe?: ((enabled: boolean) => void) | undefined;
   solids: Solid[];
   selected: string | null;
   select: (id: string | null) => void;
@@ -155,7 +159,14 @@ export function Mechanism({
   const unit = joint?.kind === 'slider' || joint?.kind === 'spring' ? 'mm' : '°';
   return (
     <>
-      <ModelViewport solids={display} selected={selected} select={select} frame={frame} />
+      <ModelViewport
+        scene={scene}
+        onWireframe={onWireframe}
+        solids={display}
+        selected={selected}
+        select={select}
+        frame={frame}
+      />
       {joint && reading && (
         <div className="model-row model-playback">
           <button onClick={() => play(!playing)}>{playing ? 'Pause motion' : 'Play motion'}</button>

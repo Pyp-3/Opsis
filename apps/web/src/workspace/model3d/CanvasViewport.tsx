@@ -27,7 +27,13 @@ export default function CanvasViewport({
   const joint = mover?.joint;
   return (
     <div className="model-workspace canvas-model" aria-label="3D canvas" role="region">
-      <ModelViewport solids={display} selected={partId ?? selected} select={select} frame={frame} />
+      <ModelViewport
+        scene={scene}
+        solids={display}
+        selected={partId ?? selected}
+        select={select}
+        frame={frame}
+      />
       {joint && seconds !== undefined && (
         <div className="motion-readout">
           {mover.name} · {displacement(joint, seconds).position.toFixed(1)}

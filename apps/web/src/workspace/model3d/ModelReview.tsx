@@ -68,6 +68,8 @@ function partChanges({ scene, base }: Review) {
     prior.delete(part.id);
   }
   for (const p of prior.values()) labels.push('Remove ' + p.name);
+  if (!!scene.wireframe !== !!base.wireframe)
+    labels.push(scene.wireframe ? 'Show wireframe' : 'Shade solids');
   return labels;
 }
 

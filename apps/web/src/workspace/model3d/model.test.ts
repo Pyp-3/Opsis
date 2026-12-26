@@ -1,3 +1,4 @@
+import { wireEdges } from './wireframe';
 import { buildSolids } from './solids';
 import { it, expect } from 'vitest';
 import {
@@ -171,4 +172,13 @@ it('fits playback to a partial hinge sweep and contains every sampled pose', () 
           ).toBeLessThanOrEqual(frame.size[a] / 2 + 1e-6);
       }
     }
+});
+
+it('shows twelve unique structural edges on a wireframe box, including after rotation', () => {
+  for (const angle of [0, 37]) {
+    const solid = buildSolids([{ ...box, rotation: [angle, angle, 0] }])[0]!;
+    const edges = wireEdges(solid);
+    expect(edges).toHaveLength(12);
+    for (const [a, b] of edges) expect(Math.hypot(...subtract(a, b))).toBeCloseTo(100);
+  }
 });

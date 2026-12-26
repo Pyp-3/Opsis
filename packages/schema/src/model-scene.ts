@@ -105,6 +105,7 @@ export type Vector3 = ModelPart['position'];
 export const ModelSceneSchema = z
   .object({
     version: z.literal(1),
+    wireframe: z.boolean().optional(),
     parts: z.array(ModelPartSchema).max(MAX_MODEL_PARTS),
   })
   .strict()

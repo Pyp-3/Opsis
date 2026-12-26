@@ -45,6 +45,7 @@ const patch = ModelPartSchema.omit({ mesh: true })
 export const ModelEditsSchema = z
   .object({
     reply,
+    wireframe: z.boolean().optional(),
     remove: z.array(PartIdSchema).max(MAX_MODEL_PARTS),
     upsert: z.array(patch).max(MAX_MODEL_PARTS),
     moves: z
@@ -110,7 +111,7 @@ export type ModelProposal = z.infer<typeof ModelProposalSchema>;
 /** Resolve references only after the entire batch, so new parts can point forward.
  * No agent field can supply or replace the triangles in a local import. */
 export function proposeModel(base: ModelScene, input: unknown): ModelProposal {
-  const { remove, upsert, moves, reply, actions } = ModelEditsSchema.parse(input);
+  const { remove, upsert, moves, reply, actions, wireframe } = ModelEditsSchema.parse(input);
   let scene = base;
   for (const id of remove) {
     if (!scene.parts.some((p) => p.id === id))
@@ -133,7 +134,7 @@ export function proposeModel(base: ModelScene, input: unknown): ModelProposal {
       next.size = resolvedSize(prior, scene.parts);
     parts.set(edit.id, ModelPartSchema.parse(next));
   }
-  scene = { version: 1, parts: [...parts.values()] };
+  scene = { ...scene, parts: [...parts.values()], ...(wireframe !== undefined && { wireframe }) };
   const moved = new Set<string>();
   for (const { assembly, delta } of moves ?? []) {
     if (moved.has(assembly) || !scene.parts.some((p) => p.assembly === assembly))
