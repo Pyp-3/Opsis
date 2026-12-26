@@ -152,3 +152,15 @@ it('resolves impacts that round a single ulp beyond a seek time or cycle endpoin
     expect(loadAt(bodies[1]!, 0.24, 9.81)!.transferred[1]).toBeCloseTo(-7.85 * 9.81, 7);
   }
 });
+
+it('resolves the steady forces in a column of eight identical sliders', () => {
+  const column = Array.from({ length: 8 }, (_, i): ModelPart => ({
+    ...mass,
+    id: 'mass-' + i,
+    position: [0, 50 + 100 * i, 0],
+  }));
+  const solids = sceneSolids({ ...scene, parts: [pad, ...column] });
+  expect(contactsAt(solids, 1).incomplete).toBe(false);
+  expect(loadAt(solids[0]!, 1, 10)!.transferred[1]).toBeCloseTo(-628, 6);
+  for (const s of solids.slice(1)) expect(readingAt(s, 1)!.velocity).toBeCloseTo(0, 7);
+});

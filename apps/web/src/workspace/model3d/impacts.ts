@@ -49,9 +49,17 @@ function contact(lower: Body, upper: Body, rest: number, stop = false): Contact 
 // for the remaining resting contacts. Accumulated impulses are unilateral:
 // supports can push but never pull. The second solve supplies continuous
 // forces, so N·s are never converted to N using a display frame interval.
-function project(contacts: Contact[], quantity: 'velocity' | 'acceleration') {
+function project(
+  contacts: Contact[],
+  quantity: 'velocity' | 'acceleration',
+  budget: { remaining: number },
+) {
   const field = quantity === 'velocity' ? 'impulse' : 'force';
-  for (let iteration = 0; iteration < 256; iteration++) {
+  // A tall stack needs more passes than isolated pairs. Limit total
+  // constraint visits across all solves, including subsequent impacts.
+  for (let iteration = 0; iteration < 4096; iteration++) {
+    budget.remaining -= contacts.length;
+    if (budget.remaining < 0) return false;
     let residual = 0;
     for (const c of contacts) {
       const { lower, upper } = c;
@@ -145,7 +153,7 @@ export function withImpacts(solids: Solid[], restitution: number, duration: numb
     contacts.push(contact(wall, slider, limit, true), contact(slider, wall, limit, true));
   }
   let seconds = 0;
-  let remainingContacts = 100000;
+  const budget = { remaining: 500000 };
   for (let step = 0; ; step++) {
     const touching = contacts.filter((c) => gap(c) <= distanceTolerance);
     for (const c of touching) {
@@ -157,14 +165,13 @@ export function withImpacts(solids: Solid[], restitution: number, duration: numb
       c.target = !c.stop && speed(c) < -settleSpeed ? -speed(c) * restitution : 0;
     }
     for (const s of bodies) s.acceleration = s.free;
-    remainingContacts -= touching.length;
     const solved =
       step < 512 &&
-      remainingContacts >= 0 &&
-      project(touching, 'velocity') &&
+      project(touching, 'velocity', budget) &&
       project(
         touching.filter((c) => speed(c) <= 8 * tolerance),
         'acceleration',
+        budget,
       );
     if (!solved) {
       // A long ricochet train or an ill-conditioned stack must never
