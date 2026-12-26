@@ -141,9 +141,12 @@ export function Mechanism({
   );
   const t = duration ? Math.min(seconds, duration) : 0;
   const [inspect, setInspect] = useState<boolean>();
+  const [scale, setScale] = useState(100);
   const active =
     solids.length > 0 &&
-    (inspect ?? (analyze || solids.some((s) => s.part.load || s.part.joint?.responsive)));
+    (inspect ??
+      (analyze ||
+        solids.some((s) => s.part.load || s.part.elasticity || s.part.joint?.responsive)));
   const analysis = useContacts(solids, t, active && solids.length > 1);
   const display = useMemo(() => explode(solids, separation / 100), [solids, separation]);
   const marked = useMemo(
@@ -181,6 +184,7 @@ export function Mechanism({
       <ModelViewport
         seconds={t}
         scene={scene}
+        deformationScale={active ? scale : 0}
         onWireframe={onWireframe}
         solids={marked}
         selected={selected}
@@ -236,7 +240,9 @@ export function Mechanism({
         <PhysicsPanel
           solids={solids}
           selected={selected}
-          gravity={scene.gravity}
+          scene={scene}
+          scale={scale}
+          setScale={setScale}
           seconds={t}
           duration={movers.length ? duration : 0}
           analysis={analysis}

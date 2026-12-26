@@ -482,3 +482,14 @@
     overflow: visible;
   }
 }
+.model-physics label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.model-physics select {
+  width: auto;
+  font-size: 12px;
+  min-height: 28px;
+}

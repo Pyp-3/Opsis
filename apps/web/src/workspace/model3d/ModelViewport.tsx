@@ -8,7 +8,9 @@ import { useMemo, useEffect, useRef, useState } from 'react';
 import { Focus, Plus, Minus, ScanSearch } from 'lucide-react';
 import { type Solid, bounds } from './geometry';
 import { paintWireframe } from './wireframe';
-import type { ModelScene } from '@opsis/schema';
+import { type ModelScene, EARTH_GRAVITY } from '@opsis/schema';
+import { deform } from './elasticity';
+import { contactLoad, unresolved } from './impacts';
 import { homeView, projection, renderModel } from './project';
 
 export function ModelViewport({
@@ -17,6 +19,7 @@ export function ModelViewport({
   solids: rest,
   frame: solidFrame,
   seconds = 0,
+  deformationScale = 1,
   selected,
   select,
 }: {
@@ -24,6 +27,7 @@ export function ModelViewport({
   onWireframe?: ((enabled: boolean) => void) | undefined;
   solids: Solid[];
   seconds?: number;
+  deformationScale?: number;
   frame: ReturnType<typeof bounds>;
   selected: string | null;
   select: (id: string | null) => void;
@@ -40,7 +44,15 @@ export function ModelViewport({
     () => (wireframe ? rest : shadedSurfaces(rest, scene.parts)),
     [rest, wireframe, scene.parts],
   );
-  const solids = useMemo(() => pose(surfaces, seconds), [surfaces, seconds]);
+  const solids = useMemo(() => {
+    const posed = pose(surfaces, seconds);
+    if (!deformationScale || !posed.some((s) => s.part.elasticity)) return posed;
+    return posed.map((s) =>
+      s.part.elasticity && !unresolved(s, seconds)
+        ? deform(s, scene.gravity ?? EARTH_GRAVITY, contactLoad(s, seconds), deformationScale)
+        : s,
+    );
+  }, [surfaces, seconds, scene.gravity, deformationScale]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hit = useRef<Int16Array | null>(null);
   const home = town ? { ...homeView, pitch: 36 } : homeView;

@@ -75,6 +75,12 @@ function partChanges({ scene, base }: Review) {
         : 'Remove town',
     );
   if (scene.gravity !== base.gravity) labels.push('Change gravity to ' + scene.gravity + ' m/s²');
+  if (scene.restitution !== base.restitution)
+    labels.push(
+      scene.restitution === undefined
+        ? 'Disable impacts'
+        : 'Impact response · restitution ' + scene.restitution,
+    );
   if (!!scene.wireframe !== !!base.wireframe)
     labels.push(scene.wireframe ? 'Show wireframe' : 'Shade solids');
   return labels;
@@ -95,7 +101,13 @@ export function ModelReview({
 }) {
   const changes = useMemo(() => partChanges(proposal), [proposal]);
   const [error, report] = useState('');
-  const { actions } = proposal;
+  const { actions, scene, base } = proposal;
+  const modelChange =
+    scene.town ||
+    base.town ||
+    scene.gravity !== base.gravity ||
+    scene.restitution !== base.restitution ||
+    !!scene.wireframe !== !!base.wireframe;
   const exportable = useMemo(
     () => actions?.exports && solids.every((s) => properties(s).volume > 0),
     [actions, solids],
@@ -120,7 +132,7 @@ export function ModelReview({
           {changes.length > 0 && (
             <details className="model-changes">
               <summary>
-                {changes.length} {proposal.scene.town || proposal.base.town ? 'model' : 'part'}{' '}
+                {changes.length} {modelChange ? 'model' : 'part'}{' '}
                 {changes.length === 1 ? 'change' : 'changes'}
               </summary>
               <ul>

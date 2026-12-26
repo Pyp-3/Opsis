@@ -24,7 +24,7 @@ export function AssemblyTools({
             update({ ...part, material: (e.target.value as ModelPart['material']) || undefined })
           }
         >
-          <option value="" disabled={!!part.joint?.responsive}>
+          <option value="" disabled={!!part.joint?.responsive || !!part.elasticity}>
             Unspecified
           </option>
           {Object.entries(MODEL_DENSITIES).map(([name, density]) => (

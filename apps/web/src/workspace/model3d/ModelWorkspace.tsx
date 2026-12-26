@@ -1,3 +1,4 @@
+import { ImpactEditor, ElasticityEditor } from './ResponseEditors';
 import { LoadEditor } from './LoadEditor';
 import { TownPanel } from './TownPanel';
 import { EngineeringPanel } from './EngineeringPanel';
@@ -27,6 +28,12 @@ import { Mechanism, JointEditor } from './Mechanism';
 import './model.css';
 
 const empty: ModelScene = { version: 1, parts: [] };
+function initialSelection(scene: ModelScene) {
+  const focus =
+    scene.parts.find((p) => p.joint?.responsive) ?? scene.parts.find((p) => p.elasticity);
+  return focus?.id ?? scene.parts[0]?.id ?? null;
+}
+
 export function ModelWorkspace({
   agents,
   board,
@@ -43,7 +50,7 @@ export function ModelWorkspace({
   redo?: (() => void) | null;
 }) {
   const scene = board?.model3d ?? empty;
-  const [selection, select] = useState<string | null>(scene.parts[0]?.id ?? null);
+  const [selection, select] = useState<string | null>(() => initialSelection(scene));
 
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<Review | null>(null);
@@ -69,7 +76,16 @@ export function ModelWorkspace({
     try {
       change(setModelPart({ ...scene, gravity }, next));
       select(next.id);
-    } catch {
+    } catch (reason) {
+      if (
+        reason instanceof Error &&
+        'issues' in reason &&
+        Array.isArray(reason.issues) &&
+        reason.issues[0]?.code === 'custom'
+      ) {
+        setError(reason.issues[0].message);
+        return;
+      }
       setError('Check the part name and measurements. Lengths must be 0.01 to 100,000 mm.');
     }
   }
@@ -153,10 +169,7 @@ export function ModelWorkspace({
             apply={(next, attached) => {
               change(next);
               select(
-                attached ??
-                  next.parts.find((p) => p.id === part?.id)?.id ??
-                  next.parts[0]?.id ??
-                  null,
+                attached ?? next.parts.find((p) => p.id === part?.id)?.id ?? initialSelection(next),
               );
             }}
           />
@@ -187,6 +200,9 @@ export function ModelWorkspace({
             MAX_MESH_FACES - visible.parts.reduce((n, p) => n + (p.mesh?.faces.length ?? 0), 0)
           }
         />
+        {visible.parts.some((p) => p.joint?.kind === 'slider' && p.joint.responsive) && (
+          <ImpactEditor scene={visible} change={editable && !preview ? change : null} />
+        )}
         <h2>
           Parts{' '}
           <small>
@@ -281,11 +297,23 @@ export function ModelWorkspace({
               <>
                 <JointEditor key={JSON.stringify(part.joint)} part={part} update={update} />
                 <LoadEditor part={part} gravity={visible.gravity} save={update} />
+                {part.shape === 'box' &&
+                  !part.operation &&
+                  !part.joint &&
+                  part.rotation.every((angle) => !angle) && (
+                    <ElasticityEditor part={part} update={update} />
+                  )}
               </>
             )}
             <AssemblyTools part={part} scene={visible} update={update} change={change} />
             {editable && !preview && (
-              <button onClick={() => change(removeModelPart(scene, part.id))}>
+              <button
+                onClick={() => {
+                  const next = removeModelPart(scene, part.id);
+                  if (!next.parts.some((p) => p.joint)) delete next.restitution;
+                  change(next);
+                }}
+              >
                 <Trash2 size={14} />
                 Delete part
               </button>
