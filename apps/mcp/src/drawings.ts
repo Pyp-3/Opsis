@@ -2,6 +2,7 @@ import {
   absoluteDrawing,
   anchorDrawing,
   BoardDrawingSchema,
+  DrawingMotionSchema,
   DRAWING_GRID_UNIT,
   DRAWING_HATCHES,
   DRAWING_LINE_STYLES,
@@ -99,6 +100,9 @@ export const DrawingFieldsSchema = {
 
 /** Optional styles; in an update, null clears one. */
 const StyleFieldsSchema = {
+  motion: DrawingMotionSchema.describe(
+    'Animate in Play the process. Keyframe times increase in seconds from rest. Use x/y offsets in canvas units, clockwise rotation in degrees, scale and opacity. The pivot is relative to the drawing center. Missing values hold their previous setting.',
+  ),
   fillInk: z.enum(ILLUSTRATION_INKS).describe('Fill in this ink (implies a fill).'),
   fillOpacity: z.number().finite().min(0.05).max(1).describe('Fill opacity; default 0.16.'),
   hatch: z

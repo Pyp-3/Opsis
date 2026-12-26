@@ -251,3 +251,17 @@ describe('agent shapes, symbols and transforms', () => {
     );
   });
 });
+
+it('creates, reads, edits and clears 2D motion through the same undoable drawing tools', () => {
+  const motion = { keyframes: [{ time: 2, x: 150 }] };
+  const { snapshot, ids } = addDrawings(start, [
+    { shape: 'rect', x: 10, y: 20, width: 10, height: 12, motion },
+  ]);
+  expect(describeDrawings(snapshot.board!).drawings[0]).toMatchObject({ motion });
+  const turn = { keyframes: [{ time: 3, rotation: 360 }] };
+  const changed = updateDrawing(snapshot, ids[0]!, { motion: turn });
+  expect(changed.board!.drawings![0]!.motion).toEqual(turn);
+  const cleared = updateDrawing(changed, ids[0]!, { motion: null });
+  expect(cleared.board!.drawings![0]!.motion).toBeUndefined();
+  expect(cleared.past.at(-1)?.drawings?.[0]?.motion).toEqual(turn);
+});

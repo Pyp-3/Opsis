@@ -6,6 +6,7 @@ export * from './board-pages';
 export * from './narration-script';
 export * from './collection-bundle';
 export * from './board-drawings';
+export * from './drawing-motion';
 export * from './board-operations';
 export * from './board-requests';
 export * from './board-copy';

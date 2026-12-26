@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DrawingMotionSchema } from './drawing-motion';
 import { ILLUSTRATION_INKS } from './illustration';
 import {
   arcThrough,
@@ -159,6 +160,7 @@ const BoardDrawingObject = z
     layerId: drawingId.optional(),
     /** A locked drawing can be picked, to unlock it, but not moved, erased or changed. */
     locked: z.boolean().optional(),
+    motion: DrawingMotionSchema.optional(),
     /** Degrees clockwise about the centre, for boxes, ellipses and text. */
     rotation: z.number().finite().min(-360).max(360).optional(),
   })

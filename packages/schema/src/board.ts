@@ -474,13 +474,14 @@ const BoardOutputSchema = BoardContentSchema.extend({
  */
 export function boardOutputSchemaFor(parts: {
   focus?: boolean;
+  motion?: boolean;
   model?: boolean;
   sketch?: boolean;
   pages?: boolean;
   /** Other pages of the board the agent may ask to read. */
   readPages?: boolean;
 }): string {
-  const key = `${parts.model ? 'model' : ''}:${parts.focus ? 'focus' : ''}:${parts.sketch ? 'sketch' : ''}:${parts.pages ? 'pages' : ''}:${parts.readPages ? 'read' : ''}`;
+  const key = `${parts.motion ? 'motion' : ''}:${parts.model ? 'model' : ''}:${parts.focus ? 'focus' : ''}:${parts.sketch ? 'sketch' : ''}:${parts.pages ? 'pages' : ''}:${parts.readPages ? 'read' : ''}`;
   const cached = outputSchemas.get(key);
   if (cached) return cached;
   let schema: z.ZodTypeAny = BoardOutputSchema;
@@ -515,6 +516,23 @@ export function boardOutputSchemaFor(parts: {
         ),
     });
   const generated = zodToJsonSchema(schema, { $refStrategy: 'none' }) as JsonObject;
+  // Motion is an opt-in transport extension. Reuse the complete drawing
+  // definition in edits so asking for an animation still fits bounded CLIs.
+  const { drawings, focusEdits, sketchEdits } = generated.properties;
+  const updates = [focusEdits?.properties.update, sketchEdits?.properties.put];
+  if (parts.motion) {
+    if (!parts.pages && drawings && (focusEdits || sketchEdits)) {
+      generated.$defs = { drawing: drawings.items };
+      drawings.items = { $ref: '#/$defs/drawing' };
+    }
+    for (const list of updates) {
+      if (list) list.items = { $ref: '#/$defs/drawing' };
+    }
+  } else {
+    for (const list of [drawings, ...updates]) {
+      if (list) delete (list.items as JsonObject).properties.motion;
+    }
+  }
   const json = JSON.stringify(parts.pages ? withMorePages(generated) : generated);
   outputSchemas.set(key, json);
   return json;

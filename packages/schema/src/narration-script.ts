@@ -42,7 +42,7 @@ export type Beat = {
   title: string;
   narration: string;
   drawingIds?: string[];
-  scene?: { partId?: string; from?: number; to?: number };
+  scene?: { drawing?: true; partId?: string; from?: number; to?: number };
 };
 
 const sentence = (text: string) => {
@@ -262,9 +262,41 @@ function addDrawings(board: BoardDocument, beats: Beat[]) {
   }
 }
 
+// All visible animated marks share one clock. The player offers up to 32
+// jump points even on dense pages. Interpolation still uses every keyframe.
+function drawingTimeline(board: BoardDocument): Beat[] {
+  const times = new Set<number>([0]);
+  for (const mark of visibleDrawings(board)) {
+    for (const frame of mark.motion?.keyframes ?? []) times.add(frame.time);
+  }
+  if (times.size === 1) return [];
+  const ordered = [...times].sort((a, b) => a - b);
+  const count = Math.min(32, ordered.length - 1);
+  const stops = Array.from(
+    { length: count + 1 },
+    (_, i) => ordered[Math.round((i * (ordered.length - 1)) / count)]!,
+  );
+  return stops.map((from, i) => {
+    const to = stops[i + 1];
+    return {
+      id: 'animation:' + i,
+      nodeId: null,
+      edgeId: null,
+      title: board.title,
+      narration:
+        to === undefined
+          ? sentence(board.narration?.trim() || board.description || 'Animation complete')
+          : '',
+      scene: { drawing: true, from, ...(to === undefined ? {} : { to }) },
+    };
+  });
+}
+
 export function playbackTimeline(board: BoardDocument): Beat[] {
-  const beats = graphTimeline(board);
-  addDrawings(board, beats);
+  const animation = drawingTimeline(board);
+  const beats = animation.length && !board.nodes.length ? [] : graphTimeline(board);
+  if (animation.length) beats.push(...animation);
+  else addDrawings(board, beats);
   const parts = visibleModelParts(board.model3d?.parts ?? []);
   const town = board.model3d?.town;
   if (!parts.length && !town) return beats;
