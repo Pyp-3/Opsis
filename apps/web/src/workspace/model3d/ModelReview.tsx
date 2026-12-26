@@ -68,6 +68,12 @@ function partChanges({ scene, base }: Review) {
     prior.delete(part.id);
   }
   for (const p of prior.values()) labels.push('Remove ' + p.name);
+  if (JSON.stringify(base.town) !== JSON.stringify(scene.town))
+    labels.push(
+      scene.town
+        ? (base.town ? 'Edit' : 'Add') + ' town · ' + scene.town.columns + ' × ' + scene.town.rows
+        : 'Remove town',
+    );
   if (!!scene.wireframe !== !!base.wireframe)
     labels.push(scene.wireframe ? 'Show wireframe' : 'Shade solids');
   return labels;
@@ -100,10 +106,21 @@ export function ModelReview({
       ) : (
         <>
           <p>{proposal.reply}</p>
+          {proposal.scene.town && (
+            <p>
+              {proposal.scene.town.columns * proposal.scene.town.rows} buildings ·{' '}
+              {proposal.scene.town.vehicles} cars · {proposal.scene.town.packets} packets per tick ·
+              {proposal.scene.town.crossings === 'bridge'
+                ? 'One bridge'
+                : 'Crossings ' + proposal.scene.town.crossings}
+              . Calculations and exports cover individual solids only.
+            </p>
+          )}
           {changes.length > 0 && (
             <details className="model-changes">
               <summary>
-                {changes.length} part {changes.length === 1 ? 'change' : 'changes'}
+                {changes.length} {proposal.scene.town || proposal.base.town ? 'model' : 'part'}{' '}
+                {changes.length === 1 ? 'change' : 'changes'}
               </summary>
               <ul>
                 {changes.map((label, index) => (

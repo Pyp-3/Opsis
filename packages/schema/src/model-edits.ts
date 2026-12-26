@@ -1,3 +1,4 @@
+import { DEFAULT_TOWN, TOWN_SECONDS, TownSchema, type Town } from './town';
 import { z } from 'zod';
 import {
   MAX_MODEL_PARTS,
@@ -45,6 +46,8 @@ const patch = ModelPartSchema.omit({ mesh: true })
 export const ModelEditsSchema = z
   .object({
     reply,
+    town: TownSchema.partial().optional(),
+    removeTown: z.boolean().optional(),
     wireframe: z.boolean().optional(),
     remove: z.array(PartIdSchema).max(MAX_MODEL_PARTS),
     upsert: z.array(patch).max(MAX_MODEL_PARTS),
@@ -63,9 +66,9 @@ export function visibleModelParts(parts: ModelPart[]) {
   return parts.filter((part) => !tools.has(part.id));
 }
 
-export function simulationDuration(parts: ModelPart[]) {
+export function simulationDuration(parts: ModelPart[], town?: Town) {
   return Math.max(
-    0,
+    town?.vehicles || town?.packets ? TOWN_SECONDS : 0,
     ...parts.map(({ joint }) => (joint ? joint.period * (joint.kind === 'spring' ? 5 : 1) : 0)),
   );
 }
@@ -81,13 +84,14 @@ export const ModelProposalSchema = z
     if (!actions) return;
     const issue = (message: string) => ctx.addIssue({ code: 'custom', message });
     const solids = visibleModelParts(scene.parts);
-    if (!solids.length) issue('Choose a nonempty model for local actions.');
+    if (!solids.length && (!scene.town || actions.inspect || actions.exports))
+      issue('Choose a nonempty model for local actions.');
     if (actions.explode !== undefined && solids.length < 2)
       issue('Explode requires two visible solids.');
     if (actions.exports && new Set(actions.exports).size !== actions.exports.length)
       issue('Request each export format only once.');
     if (actions.simulateAt !== undefined) {
-      const duration = simulationDuration(solids);
+      const duration = simulationDuration(solids, scene.town);
       if (!duration || actions.simulateAt > duration)
         issue(
           duration
@@ -111,7 +115,8 @@ export type ModelProposal = z.infer<typeof ModelProposalSchema>;
 /** Resolve references only after the entire batch, so new parts can point forward.
  * No agent field can supply or replace the triangles in a local import. */
 export function proposeModel(base: ModelScene, input: unknown): ModelProposal {
-  const { remove, upsert, moves, reply, actions, wireframe } = ModelEditsSchema.parse(input);
+  const { remove, upsert, moves, reply, actions, wireframe, town, removeTown } =
+    ModelEditsSchema.parse(input);
   let scene = base;
   for (const id of remove) {
     if (!scene.parts.some((p) => p.id === id))
@@ -135,6 +140,14 @@ export function proposeModel(base: ModelScene, input: unknown): ModelProposal {
     parts.set(edit.id, ModelPartSchema.parse(next));
   }
   scene = { ...scene, parts: [...parts.values()], ...(wireframe !== undefined && { wireframe }) };
+  if (removeTown) {
+    if (!scene.town || town)
+      throw new Error('Choose an existing town to remove without editing it.');
+    delete scene.town;
+  } else if (town) {
+    scene.town = TownSchema.parse({ ...(scene.town ?? DEFAULT_TOWN), ...town });
+    scene.wireframe ??= true;
+  }
   const moved = new Set<string>();
   for (const { assembly, delta } of moves ?? []) {
     if (moved.has(assembly) || !scene.parts.some((p) => p.assembly === assembly))

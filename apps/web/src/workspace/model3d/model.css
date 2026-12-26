@@ -354,3 +354,48 @@
   border-radius: 8px;
   background: #142639cc;
 }
+.model-inspector .town-panel fieldset {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0;
+}
+.town-panel {
+  padding-bottom: 16px;
+  line-height: 1.45;
+}
+.town-motion,
+.town-stats {
+  pointer-events: none;
+}
+.town-stats {
+  position: absolute;
+  bottom: 8px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  display: grid;
+  gap: 4px;
+  padding: 7px 10px;
+  border: 1px solid #a2c9dd38;
+  border-radius: 8px;
+  background: #0d1d30ed;
+  font: 12px/1.3 var(--font-mono);
+}
+.town-stats .cars {
+  color: #ffc464;
+}
+.town-stats .packets {
+  color: #64ffd2;
+}
+.canvas-model .town-stats {
+  bottom: 74px;
+  max-width: calc(100% - 130px);
+}
+.town-stats ~ .model-hint {
+  display: none;
+}
+.playback-stage .town-stats {
+  top: 12px;
+  bottom: auto;
+}
+.canvas-model:has(.town-stats) .motion-readout {
+  top: max(82px, 16%);
+}

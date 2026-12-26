@@ -17,6 +17,7 @@ import {
 import { recordReportedUsage } from './reported-usage';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import {
+  hasModel,
   BoardGraphSchema,
   AnswerPagesSchema,
   boardChanges,
@@ -173,8 +174,7 @@ export function useBoardGeneration(commit: (board: BoardDocument) => void) {
         if (controller.signal.aborted || !chat.isCurrent()) return false;
         const answer = ModelAnswerSchema.parse(payload);
         const before = previous ?? createEmptyBoard(answer.title, agent);
-        const empty =
-          !before.nodes.length && !before.drawings?.length && !before.model3d?.parts.length;
+        const empty = !before.nodes.length && !before.drawings?.length && !hasModel(before.model3d);
         const candidate = BoardDocumentSchema.parse({
           ...before,
           ...(empty ? { title: answer.title, description: answer.description, agent } : {}),
@@ -227,7 +227,7 @@ export function useBoardGeneration(commit: (board: BoardDocument) => void) {
         !!previous &&
         (previous.nodes.length > 0 ||
           !!previous.drawings?.length ||
-          !!previous.model3d?.parts.length ||
+          hasModel(previous.model3d) ||
           editsFocus);
       // The agent's own reply when it gave one, then where to find the result.
       responseText.current = `${turn.current?.reply ?? `${candidate.title}\n${candidate.description}`}\n${reviewing ? 'A proposal is ready for review on Canvas.' : morePages.length ? `${morePages.length + 1} new pages are ready on Canvas.` : candidate.nodes.length ? 'The diagram is ready on Canvas.' : 'The drawing is ready on Canvas.'}`;

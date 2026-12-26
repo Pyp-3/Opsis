@@ -303,7 +303,8 @@ function CanvasRail({
     search.boardId === library.activeId && (board?.nodes.length ?? 0) > 5 ? search.query : '';
   const parts = visibleModelParts(board?.model3d?.parts ?? []);
   const marks = board ? visibleDrawings(board) : [];
-  const standalone = !board?.nodes.length && !!(marks.length || parts.length);
+  const town = board?.model3d?.town;
+  const standalone = !board?.nodes.length && !!(marks.length || parts.length || town);
   const visibleNodes =
     board?.nodes.filter((node) => node.label.toLowerCase().includes(nodeSearch.toLowerCase())) ??
     [];
@@ -375,6 +376,17 @@ function CanvasRail({
           </div>
         )}
       </section>
+      {mode === 'canvas' && town && (
+        <section className="rail-section">
+          <h2 className="rail-section-title">
+            Town · {town.columns} × {town.rows}
+          </h2>
+          <p className="rail-empty">
+            {town.columns * town.rows} buildings ·{' '}
+            {town.crossings === 'bridge' ? 'Single bridge' : 'Crossings ' + town.crossings}
+          </p>
+        </section>
+      )}
       {mode === 'canvas' && parts.length > 0 && (
         <details open className="rail-section">
           <summary className="rail-section-title">

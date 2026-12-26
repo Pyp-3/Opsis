@@ -128,7 +128,10 @@ export function Mechanism({
   const [seconds, seek] = useState(initialTime);
   const movers = solids.filter((s) => s.part.joint);
   const moving = movers.find((s) => s.part.id === selected) ?? movers[0];
-  const duration = simulationDuration(movers.map((s) => s.part));
+  const duration = simulationDuration(
+    movers.map((s) => s.part),
+    scene.town,
+  );
   const t = duration ? Math.min(seconds, duration) : 0;
   const frame = useMemo(() => motionBounds(solids, 'sweep'), [solids]);
   const display = useMemo(() => pose(solids, t), [solids, t]);
@@ -160,6 +163,7 @@ export function Mechanism({
   return (
     <>
       <ModelViewport
+        seconds={t}
         scene={scene}
         onWireframe={onWireframe}
         solids={display}
@@ -167,7 +171,7 @@ export function Mechanism({
         select={select}
         frame={frame}
       />
-      {joint && reading && (
+      {duration > 0 && (
         <div className="model-row model-playback">
           <button onClick={() => play(!playing)}>{playing ? 'Pause motion' : 'Play motion'}</button>
           <button
@@ -191,8 +195,13 @@ export function Mechanism({
             }}
           />
           <span>
-            {t.toFixed(2)} s · {moving.part.name} · {reading.position.toFixed(1)} {unit} ·{' '}
-            {reading.velocity.toFixed(1)} {unit}/s
+            {t.toFixed(2)} s{' '}
+            {moving && reading && (
+              <>
+                · {moving.part.name} · {reading.position.toFixed(1)} {unit} ·{' '}
+                {reading.velocity.toFixed(1)} {unit}/s
+              </>
+            )}
           </span>
         </div>
       )}

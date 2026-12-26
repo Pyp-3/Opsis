@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { visibleDrawings, type BoardDocument, type ModelScene } from '@opsis/schema';
+import { hasModel, visibleDrawings, type BoardDocument, type ModelScene } from '@opsis/schema';
 
 const View = lazy(() => import('./model3d/CanvasViewport'));
 
@@ -14,7 +14,7 @@ export function CanvasModel(props: { scene: ModelScene; seconds?: number; partId
 /** Let mixed pages keep both media; the Model tab remains the editing workspace. */
 export function PageModel({ board }: { board: BoardDocument }) {
   const [show, setShow] = useState(false);
-  if (!board.model3d?.parts.length) return null;
+  if (!board.model3d || !hasModel(board.model3d)) return null;
   const mixed = !!(board.nodes.length || visibleDrawings(board).length);
   return (
     <>

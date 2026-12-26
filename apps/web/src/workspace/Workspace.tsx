@@ -8,7 +8,7 @@ import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
 import { useCanvasViewport } from './useCanvasViewport';
 import { useBoardImport } from './useBoardImport';
 import { apiFetch as fetch } from '../app-url';
-import { PROVIDER_LABELS } from '@opsis/schema';
+import { hasModel, PROVIDER_LABELS } from '@opsis/schema';
 import { BoardSharing } from './BoardSharing';
 import { BoardGroups, GroupBoundaries, GroupsSummary } from './BoardGroups';
 import { useRememberedOpen } from './useRememberedOpen';
@@ -130,7 +130,7 @@ import { isLimitProvider, useProviderLimits } from './useProviderLimits';
 
 const EXPLAIN_KEY = 'opsis:explain';
 const hasContent = (board: BoardDocument) =>
-  board.nodes.length > 0 || !!board.drawings?.length || !!board.model3d?.parts.length;
+  board.nodes.length > 0 || !!board.drawings?.length || hasModel(board.model3d);
 const nodeTypes = { concept: IconNode };
 const edgeTypes = { routed: RoutedConnection };
 
@@ -365,7 +365,7 @@ function BoardWorkspace({
   }>({ boardId: library.activeId, mode: 'auto' });
   const headingMode = headingState.boardId === library.activeId ? headingState.mode : 'auto';
   const modelOnly =
-    !!board?.model3d?.parts.length && !board.nodes.length && !board.drawings?.length;
+    board && hasModel(board.model3d) && !board.nodes.length && !board.drawings?.length;
   const headingOpen = headingMode === 'open' || (headingMode === 'auto' && !modelOnly);
   const retractHeading = useCallback(() => {
     if (headingMode === 'auto' && boardRef.current && hasContent(boardRef.current))

@@ -1,3 +1,4 @@
+import { TownSchema } from './town';
 import { z } from 'zod';
 
 /** Page-local solids. All lengths in mm, rotations in degrees about X, Y, then Z. */
@@ -105,6 +106,7 @@ export type Vector3 = ModelPart['position'];
 export const ModelSceneSchema = z
   .object({
     version: z.literal(1),
+    town: TownSchema.optional(),
     wireframe: z.boolean().optional(),
     parts: z.array(ModelPartSchema).max(MAX_MODEL_PARTS),
   })
@@ -152,6 +154,9 @@ export const ModelSceneSchema = z
       ctx.addIssue({ code: 'custom', message: 'Model parts must have unique IDs.' });
   });
 export type ModelScene = z.infer<typeof ModelSceneSchema>;
+export function hasModel(scene: ModelScene | undefined) {
+  return !!(scene?.parts.length || scene?.town);
+}
 
 export function modelPart(
   id: string,

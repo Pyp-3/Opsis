@@ -27,6 +27,7 @@ export function displacement(joint: Joint, seconds: number) {
 }
 
 export function pose(solids: Solid[], seconds: number): Solid[] {
+  if (!solids.some((s) => s.part.joint)) return solids;
   return solids.map((solid) => {
     const { part, faces } = solid;
     if (!part.joint || seconds === 0) return solid;

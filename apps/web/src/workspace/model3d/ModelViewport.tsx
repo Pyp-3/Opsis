@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { buildTown } from './town';
+import { drawTown, townFrame } from './town-view';
+import { TownMotion } from './TownMotion';
+import { useMemo, useEffect, useRef, useState } from 'react';
 import { Focus, Plus, Minus } from 'lucide-react';
 import type { Solid, bounds } from './geometry';
 import { paintWireframe } from './wireframe';
@@ -9,22 +12,31 @@ export function ModelViewport({
   scene,
   onWireframe,
   solids,
-  frame,
+  frame: solidFrame,
+  seconds = 0,
   selected,
   select,
 }: {
   scene: ModelScene;
   onWireframe?: ((enabled: boolean) => void) | undefined;
   solids: Solid[];
+  seconds?: number;
   frame: ReturnType<typeof bounds>;
   selected: string | null;
   select: (id: string | null) => void;
 }) {
+  const town = useMemo(() => scene.town && buildTown(scene.town), [scene.town]);
+  const frame = useMemo(
+    () => (town ? townFrame(town.frame, solidFrame) : solidFrame),
+    [town, solidFrame],
+  );
+  const [streets, setStreets] = useState<ReturnType<typeof drawTown>>();
   const [override, setOverride] = useState<boolean | null>(null);
   const wireframe = (!onWireframe ? override : null) ?? scene.wireframe ?? false;
   const canvas = useRef<HTMLCanvasElement>(null);
   const hit = useRef<Int16Array | null>(null);
-  const [view, setView] = useState(homeView);
+  const home = town ? { ...homeView, pitch: 36 } : homeView;
+  const [view, setView] = useState(home);
   const drag = useRef<{ x: number; y: number; pan: boolean; start: typeof view } | null>(null);
   const zoom = (factor: number) =>
     setView((v) => ({ ...v, zoom: Math.max(0.1, Math.min(15, v.zoom * factor)) }));
@@ -39,17 +51,22 @@ export function ModelViewport({
       const ratio = Math.min(devicePixelRatio, Math.sqrt(1_500_000 / (w * h)));
       element.width = Math.max(1, Math.round(w * ratio));
       element.height = Math.max(1, Math.round(h * ratio));
-      const image = context.createImageData(element.width, element.height);
-      hit.current = renderModel(solids, view, image, selected, frame);
-      if (wireframe)
-        paintWireframe(
-          context,
-          solids,
-          projection(solids, view, element.width, element.height, frame).project,
-          selected,
-          ratio,
-        );
-      else context.putImageData(image, 0, 0);
+      const camera = projection(solids, view, element.width, element.height, frame);
+      if (town) setStreets(drawTown(context, town, camera, wireframe, ratio));
+      hit.current = null;
+      if (solids.length) {
+        const image = context.createImageData(element.width, element.height);
+        hit.current = renderModel(solids, view, image, selected, frame);
+        if (wireframe) paintWireframe(context, solids, camera.project, selected, ratio);
+        else if (town) {
+          // putImageData clears the background, so composite shaded parts separately.
+          const layer = document.createElement('canvas');
+          layer.width = image.width;
+          layer.height = image.height;
+          layer.getContext('2d')?.putImageData(image, 0, 0);
+          context.drawImage(layer, 0, 0);
+        } else context.putImageData(image, 0, 0);
+      }
     }
     paint();
     let w0 = element.clientWidth,
@@ -63,7 +80,7 @@ export function ModelViewport({
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [solids, selected, view, frame, wireframe]);
+  }, [solids, selected, view, frame, wireframe, town]);
   return (
     <div className="model-viewport">
       <canvas
@@ -114,6 +131,12 @@ export function ModelViewport({
           drag.current = null;
         }}
       />
+      {town &&
+        streets &&
+        streets.junctions.length === town.points.length &&
+        !!(town.spec.vehicles || town.spec.packets) && (
+          <TownMotion town={town} view={streets} seconds={seconds} />
+        )}
       <div className="model-views" role="group" aria-label="Camera">
         <button
           aria-pressed={wireframe}
@@ -121,7 +144,7 @@ export function ModelViewport({
         >
           Wireframe
         </button>
-        <button title="Fit model" aria-label="Fit model" onClick={() => setView(homeView)}>
+        <button title="Fit model" aria-label="Fit model" onClick={() => setView(home)}>
           <Focus size={16} />
         </button>
         <button aria-label="Zoom model out" onClick={() => zoom(0.8)}>
@@ -135,9 +158,16 @@ export function ModelViewport({
         <button onClick={() => setView({ ...homeView, yaw: 0, pitch: 90 })}>Top</button>
       </div>
       <p className="model-hint">
-        {solids.length
-          ? 'Drag to orbit · Shift-drag to pan · Scroll to zoom'
-          : 'Add a solid to start building'}
+        {town
+          ? town.boxes.length +
+            ' buildings · ' +
+            town.spec.columns +
+            ' × ' +
+            town.spec.rows +
+            ' blocks · Drag to orbit'
+          : solids.length
+            ? 'Drag to orbit · Shift-drag to pan · Scroll to zoom'
+            : 'Add a solid to start building'}
       </p>
     </div>
   );

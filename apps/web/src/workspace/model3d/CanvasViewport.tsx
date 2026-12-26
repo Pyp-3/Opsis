@@ -28,6 +28,7 @@ export default function CanvasViewport({
   return (
     <div className="model-workspace canvas-model" aria-label="3D canvas" role="region">
       <ModelViewport
+        seconds={seconds ?? 0}
         scene={scene}
         solids={display}
         selected={partId ?? selected}

@@ -1,3 +1,4 @@
+import { hasModel } from './model-scene';
 import { visibleDrawings, type BoardDrawing } from './board-drawings';
 import { simulationDuration, visibleModelParts } from './model-edits';
 import type { BoardDocument } from './board';
@@ -215,7 +216,7 @@ function graphTimeline(board: BoardDocument): Beat[] {
 }
 
 export function canPlay(board: BoardDocument) {
-  return !!(board.nodes.length || board.model3d?.parts.length || visibleDrawings(board).length);
+  return !!(board.nodes.length || hasModel(board.model3d) || visibleDrawings(board).length);
 }
 
 /** Anchors follow the corresponding concept, including repeat visits. Group a label
@@ -265,8 +266,31 @@ export function playbackTimeline(board: BoardDocument): Beat[] {
   const beats = graphTimeline(board);
   addDrawings(board, beats);
   const parts = visibleModelParts(board.model3d?.parts ?? []);
-  if (!parts.length) return beats;
+  const town = board.model3d?.town;
+  if (!parts.length && !town) return beats;
   if (beats.length === 1) beats[0]!.scene = {};
+  if (town) {
+    const { columns, rows, vehicles, packets, crossings } = town;
+    beats.push({
+      id: 'town',
+      scene: {},
+      nodeId: null,
+      edgeId: null,
+      title: columns + ' × ' + rows + ' town',
+      narration: [
+        'The grid has ' + columns * rows + ' buildings.',
+        crossings === 'bridge'
+          ? 'Only the central bridge connects the two sides.'
+          : crossings === 'closed'
+            ? 'The two sides are disconnected.'
+            : '',
+        vehicles ? 'Amber dots follow traffic signals.' : '',
+        packets ? 'Mint pulses carry packets from the central hub.' : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    });
+  }
   for (const part of parts) {
     const joint = part.joint;
     const description = [part.name, part.material, part.assembly].filter(Boolean).join(', ');
@@ -288,7 +312,7 @@ export function playbackTimeline(board: BoardDocument): Beat[] {
       narration: sentence(description) + movement,
     });
   }
-  const duration = simulationDuration(parts);
+  const duration = simulationDuration(parts, town);
   if (duration) {
     // Scrubbing to the midpoint reaches the far end of a hinge or slider.
     for (let step = 0; step < 4; step++) {

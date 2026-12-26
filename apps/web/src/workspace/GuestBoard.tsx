@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LogIn } from 'lucide-react';
-import { boardPage, resolvePageId } from '@opsis/schema';
+import { hasModel, boardPage, resolvePageId } from '@opsis/schema';
 import { useSharedBoard } from './useSharedBoard';
 import { ReadOnlyBoard } from './ReadOnlyBoard';
 import { ReaderViewTabs, SharedModel, type ReaderView } from './ReaderViewTabs';
@@ -67,7 +67,7 @@ export function GuestBoard({
       </div>
       {state.status === 'ready' && board && (
         <ReaderViewTabs
-          hasModel={!!view?.model3d?.parts.length}
+          hasModel={hasModel(view?.model3d)}
           view={readerView}
           onView={setReaderView}
         />
@@ -105,7 +105,7 @@ export function GuestBoard({
       </div>
     );
 
-  if (readerView === 'model' && view.model3d?.parts.length)
+  if (readerView === 'model' && hasModel(view.model3d))
     return (
       <div className="shared-page">
         {header}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { boardPage, resolvePageId } from '@opsis/schema';
+import { hasModel, boardPage, resolvePageId } from '@opsis/schema';
 import { ReadOnlyBoard } from './ReadOnlyBoard';
 import { ReaderViewTabs, SharedModel, type ReaderView } from './ReaderViewTabs';
 import { InfoBook } from './InfoBook';
@@ -114,12 +114,8 @@ function GuestPublicBoard({ id, linkedPage }: { id: string; linkedPage: string |
       <h1>{board.title}</h1>
       <p>{board.description}</p>
       {state.updated && <p role="status">Board updated. Play again to hear the latest version.</p>}
-      <ReaderViewTabs
-        hasModel={!!board.model3d?.parts.length}
-        view={readerView}
-        onView={setReaderView}
-      />
-      {readerView === 'model' && board.model3d?.parts.length ? (
+      <ReaderViewTabs hasModel={hasModel(board.model3d)} view={readerView} onView={setReaderView} />
+      {readerView === 'model' && hasModel(board.model3d) ? (
         <div className="guest-info">
           <SharedModel board={board} key={pageId} />
         </div>

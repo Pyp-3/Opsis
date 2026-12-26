@@ -1,3 +1,4 @@
+import { TownPanel } from './TownPanel';
 import { EngineeringPanel } from './EngineeringPanel';
 import { buildSolids } from './solids';
 import { useMemo, useState } from 'react';
@@ -5,6 +6,7 @@ import { SolidTools } from './SolidTools';
 import { Pentagon, Box, Cylinder, Orbit, Trash2 } from 'lucide-react';
 import {
   createEmptyBoard,
+  DEFAULT_TOWN,
   MAX_MODEL_PARTS,
   MAX_MESH_FACES,
   ModelSceneSchema,
@@ -95,6 +97,11 @@ export function ModelWorkspace({
                   Add {name}
                 </button>
               ))}
+              {!scene.town && (
+                <button onClick={() => change({ ...scene, wireframe: true, town: DEFAULT_TOWN })}>
+                  Add town
+                </button>
+              )}
               <button disabled={!undo} onClick={() => undo?.()}>
                 Undo
               </button>
@@ -155,6 +162,22 @@ export function ModelWorkspace({
         )}
       </div>
       <aside className="model-inspector" aria-label="Model properties">
+        {visible.town && (
+          <TownPanel
+            key={JSON.stringify(visible.town)}
+            town={visible.town}
+            edit={
+              editable && !preview
+                ? (town) => {
+                    const next = { ...scene };
+                    if (town) next.town = town;
+                    else delete next.town;
+                    change(next);
+                  }
+                : null
+            }
+          />
+        )}
         <EngineeringPanel
           solids={solids}
           selected={part?.id ?? null}

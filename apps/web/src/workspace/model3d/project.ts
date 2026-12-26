@@ -10,7 +10,7 @@ export function projection(
   camera: Camera,
   width: number,
   height: number,
-  frame = bounds(solids),
+  frame: ReturnType<typeof bounds> & { fit?: boolean } = bounds(solids),
 ) {
   const { size, center } = frame;
   const yaw = radians(camera.yaw),
@@ -23,7 +23,11 @@ export function projection(
   ];
   const up = cross(forward, right);
   const span = Math.max(1, Math.hypot(...size));
-  const pixels = (Math.min(width, height) * 0.82 * camera.zoom) / span;
+  const extent = (axis: V) =>
+    size[0] * Math.abs(axis[0]) + size[1] * Math.abs(axis[1]) + size[2] * Math.abs(axis[2]);
+  const pixels = frame.fit
+    ? Math.min((width * 0.82) / extent(right), (height * 0.69) / extent(up)) * camera.zoom
+    : (Math.min(width, height) * 0.82 * camera.zoom) / span;
   const project = (point: V): V => {
     const p = subtract(point, center);
     return [
@@ -42,7 +46,7 @@ export function renderModel(
   camera: Camera,
   image: ImageData,
   selected: string | null,
-  frame = bounds(solids),
+  frame: ReturnType<typeof bounds> & { fit?: boolean } = bounds(solids),
 ) {
   const { width, height, data } = image;
   const { project, forward, up, right } = projection(solids, camera, width, height, frame);

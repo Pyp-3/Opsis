@@ -45,4 +45,5 @@ export * from './board-images';
 export * from './chat-pages';
 export * from './board-collections';
 export * from './model-scene';
+export * from './town';
 export * from './model-edits';
