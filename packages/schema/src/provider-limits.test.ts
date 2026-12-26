@@ -265,3 +265,15 @@ it('keeps distinct model IDs separate and honors the bucket key when limitId is 
   expect(limitStanding(report, 'gpt-6', now).state).toBe('ok');
   expect(limitStanding(report, 'gpt-6-sol-mini', now).state).toBe('ok');
 });
+
+it('reads a weekly window with a day counter alongside a session without a reset', () => {
+  const report = claudeLimitsFromUsageText(
+    'Current session: 8% used\nCurrent week (all models): 93% used · day 3 of 7 · resets Oct 17, 11am (UTC)',
+    now,
+  );
+  expect(report?.windows).toMatchObject([
+    { id: 'session', usedPercent: 8, resetsAt: null },
+    { id: 'week', usedPercent: 93, resetsAt: '2026-10-17T11:00:00.000Z' },
+  ]);
+  expect(report?.status).toBe('warning');
+});

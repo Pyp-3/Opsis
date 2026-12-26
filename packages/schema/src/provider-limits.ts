@@ -191,7 +191,7 @@ export function claudeLimitsFromUsageText(text: string, now: Date): ProviderLimi
   const windows: ProviderLimitWindow[] = [];
   for (const line of text.split(/\r?\n/u)) {
     const match =
-      /^\s*Current (session|week \(([^)]{1,40})\)):\s*(\d{1,4}(?:\.\d+)?)% used(?:\s*·\s*resets\s+(.+?))?\s*$/u.exec(
+      /^\s*Current (session|week \(([^)]{1,40})\)):\s*(\d{1,4}(?:\.\d+)?)% used(?:\s*·\s*day [1-7] of 7)?(?:\s*·\s*resets\s+(.+?))?\s*$/u.exec(
         line,
       );
     if (!match) continue;
