@@ -254,7 +254,61 @@ describe('Chat drawing animation', () => {
 });
 
 describe('Chat chooses the requested medium', () => {
+  const column =
+    'Make a fixed 20 by 1000 by 10 mm steel column in XYZ, axis Y, bottom end fixed. Apply 2000 N vertically downward at the center of its top face. Calculate axial compression with gravity off and Young’s modulus 200 GPa.';
+  const solid = {
+    ...page,
+    title: 'Column',
+    reply: 'I loaded the free tip.',
+    modelEdits: {
+      upsert: [
+        {
+          id: 'column',
+          name: 'Steel column',
+          shape: 'box',
+          material: 'steel',
+          size: [20, 1000, 10],
+          position: [0, 500, 0],
+          rotation: [0, 0, 0],
+          color: '#445566',
+          elasticity: { axis: 'Y', fixed: 'negative', modulus: 200 },
+          load: { force: [0, -2000, 0], offset: [0, 500, 0] },
+        },
+      ],
+      remove: [],
+      gravity: 0,
+      actions: { analyze: true },
+    },
+  };
   const diagram = { ...page, drawings: [ball] };
+
+  it('repairs a valid sketch returned for a dimensioned physical model and analysis', async () => {
+    const result = await ask({ prompt: column }, diagram, solid);
+    expect(result.requests).toHaveLength(2);
+    expect(result.requests[1]?.user).toContain('3D proposal with modelEdits');
+    expect(result).toMatchObject({
+      status: 200,
+      body: { modelProposal: { scene: { parts: solid.modelEdits.upsert } } },
+    });
+    const failed = await ask(
+      { prompt: 'Build a 150×30×12 mm cantilever with E=69 GPa and compute deflection.' },
+      diagram,
+      diagram,
+    );
+    expect(failed.requests).toHaveLength(2);
+    expect(failed.status).toBe(502);
+  });
+
+  it('respects an explicit diagram or a request without a model canvas', async () => {
+    for (const options of [
+      { prompt: column + ' Only return a 2D diagram.' },
+      { prompt: column, modelBase: undefined },
+    ]) {
+      const result = await ask(options, diagram);
+      expect(result.requests).toHaveLength(1);
+      expect(result.body).toMatchObject(diagram);
+    }
+  });
 
   it('animates a 2D drawing for Play the process even when the background stays static', async () => {
     const result = await ask(

@@ -35,6 +35,7 @@ import {
 } from '../attachment-contract.js';
 import { demoBoard } from './demo.js';
 import { animationRepair, drawingMotionFor, validateDrawingAnimation } from './drawing-motion.js';
+import { elasticModelInstructions, needsElasticModel } from './model-intent.js';
 import type { BoardClientFactory } from './client.js';
 import {
   SYSTEM,
@@ -108,17 +109,19 @@ function readTurn(
 
 function turnMedia(input: AgentInput) {
   const compact = input.agent === 'grok' && input.settings?.connection !== 'api';
-  const motion = drawingMotionFor(input);
+  const elastic = !!input.modelBase && needsElasticModel(input.prompt);
+  const motion = elastic ? 'none' : drawingMotionFor(input);
   // Grok's CLI cannot fit both extensions in its single bounded argument.
   const model = !!input.modelBase && motion !== 'required' && (!compact || motion === 'none');
-  return { compact, motion, model };
+  return { compact, elastic, motion, model };
 }
 
 /** Instructions for this turn beyond the diagram rules. */
 function turnInstructions(input: BoardRequest, media: ReturnType<typeof turnMedia>) {
   const chat = input.thread || input.conversation?.length || input.memory;
   const animation = media.motion === 'none' ? '' : DRAWING_MOTION;
-  const required = media.motion === 'required' ? animationRepair : '';
+  const required =
+    media.motion === 'required' ? animationRepair : media.elastic ? elasticModelInstructions : '';
   const model = media.model
     ? `
 3D canvas: use modelEdits.town for miniature towns including boxes and grids in lines like a graph. Use modelEdits for physical models, joints, simulation, contacts, bounce, loads, deformation, measurements and CAD. scene holds editable geometry. For modelEdits return nodes: [], edges: [], top-level reply. Omit drawings, sketchEdits, focusEdits and morePages. Opsis preserves 2D content. Never invent parts to allow an exploded view or substitute steps, scripts or sketches for a model, even for "draw" or diagram priority. Explicit 2D or process requests use drawings or a graph, omit modelEdits to retain the scene.
@@ -308,6 +311,7 @@ function parseAnswer(
       }),
     };
   }
+  if (media.elastic) throw new Error(elasticModelInstructions);
   // Further pages only when the reader asked for new pages; each is a complete diagram.
   if (input.newPages && extraPages !== undefined && extraPages !== null)
     morePages = AnswerPagesSchema.parse(
@@ -402,7 +406,7 @@ async function completeTurn(
     try {
       parsed = parseAnswer(output, input, prepared, [...(pages?.given.slice(1) ?? []), ...read]);
     } catch (error) {
-      const model = media.model && /"modelEdits"\s*:\s*\{/.test(output);
+      const model = media.elastic || (media.model && /"modelEdits"\s*:\s*\{/.test(output));
       if (repair)
         return outcome(502, {
           message: model

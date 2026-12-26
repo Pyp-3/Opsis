@@ -1,5 +1,24 @@
 import { resolvedSize, rotate, type ModelScene, type Vector3 } from '@opsis/schema';
 
+// Building a dimensioned solid to compute its elastic response requires a real
+// model. A sketch of that same setup is still a legitimate request in Chat.
+export function needsElasticModel(prompt: string) {
+  return (
+    /\b(?:build|make|create|construct|model|add)\b/i.test(prompt) &&
+    /\bxyz\b|\d\s*(?:mm\s*)?(?:by|[x×])\s*\d+(?:\.\d+)?\s*(?:mm\s*)?(?:by|[x×])\s*\d/i.test(
+      prompt,
+    ) &&
+    /\b(?:young(?:['’]s)? modulus|modulus of elasticity)\b|\d\s*gpa\b/i.test(prompt) &&
+    /\b(?:axial (?:compression|extension)|deflection|strain|bending)\b/i.test(prompt) &&
+    !/\b(?:2[ -]?d|sketch|drawings?|diagram|illustration|flow[ -]?chart|graph|plot|explain)\b/i.test(
+      prompt,
+    )
+  );
+}
+
+export const elasticModelInstructions =
+  'Build this physical solid via modelEdits with elasticity, the requested load and actions.analyze:true. Return empty nodes and edges, omitting drawings.';
+
 const axes = ['X', 'Y', 'Z'] as const;
 const basis: Vector3[] = [
   [1, 0, 0],
