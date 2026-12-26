@@ -278,3 +278,22 @@ demo diagrams and fake CLI runners. No live account is needed.
   round-trip failure exposed unmatched edges at clipped faces. Stitch those
   boundaries at export and normalize the poles. Check format samples again
   after changing precision or winding. Faceted output is approximate.
+
+## Model assistant decisions, 2026-12-26
+
+- **Editing a design.** The original provider schema only admitted primitives
+  and told agents to leave complex solids alone. Replacing the whole model could
+  drop unrelated parts or imported geometry. The shared batch applies partial
+  edits by ID and validates references after all parts exist. Explicit clears
+  distinguish unlinking from optional fields that strict providers return as
+  null. Fake runners cover malformed links and the native schema conversion.
+- **Inspecting results.** A model's text cannot reliably supply dimensions or
+  mass after a cut. Typed requests use the viewport's solids and the inspector's
+  calculations. Saved geometry stays at rest. Demo and provider requests share
+  the same validation, including the playback limit. Estimates still depend on
+  mesh quality and assumed material density.
+- **Exchanging files.** A provider needs dimensions and placement to edit a mesh.
+  Staging a bounded import locally avoids passing the file or its triangles to
+  the provider. The name is visible. The inspector and review share readers and
+  writers so their limits agree. A separate save click keeps export explicit,
+  since discarding a preview cannot take back a downloaded file.

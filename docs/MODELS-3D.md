@@ -41,18 +41,47 @@ into an ellipsoid. Overall dimensions measure the axis-aligned bounds at rest.
 
 ## 2. Propose a construction or follow-up
 
-The local demo also recognizes **Add a sphere** and edits such as **Make it red**
-on a selected part. To try other designs, choose a configured provider and check
-its displayed model and access level first. That choice sends the prompt, page model
-description, selected part ID and up to 12 recent messages from this Model session.
-Imported triangle coordinates are omitted. The agent proposes boxes, cylinders
-and spheres. You can edit more complex shapes manually.
+Choose **Demo · local** to try the following prompts without a provider. Start on
+an empty page. Select the plate for follow-ups.
 
-Inspect the preview. Only **Apply model** changes the board. Stop a pending request
-or discard its result to keep the current design. If the scene changed during
-generation, discard the stale proposal and ask again. Leaving the model closes
-the conversation and preview. Applied geometry survives. The regular diagram
-chat and its saved threads are separate.
+1. **Build a steel hinged bracket, simulate at 1 s and show mass.** The plate has
+   a six-corner extrusion and a through-hole. The hinge is at its left edge.
+   Check the pose, the mass estimate and the list of part changes. Choose **Apply model**.
+2. **Set width to 160 mm.** Apply, then select **Bore**. Its linked X dimension
+   follows the plate from 30 to 40 mm. Its other dimensions stay fixed.
+3. **Move assembly 40 mm X.** The cutting tool travels with the plate. Apply,
+   then try **Undo** to reverse both changes together.
+4. **Show mass and export STL, DXF, GLB and CSV.** Choose a **Save** button for
+   each file you want. **Done** closes a result without adding a history entry.
+5. To bring in an existing part, use the paperclip to attach an STL or 3DFACE
+   DXF and ask **Import as aluminum and measure this part**. Check the dimensions
+   and triangle count before applying. Discard lets you revise the prompt.
+   **Remove attachment** clears the staged file.
+
+The demo recognizes a small set of examples, including **Add a sphere**,
+**Make it red**, **Add a slider**, **Remove joint** and **Explode 60%**.
+With two visible solids, select one and try **Show distance**, **Intersect**
+or **Link width at half**. The demo uses the first other visible solid.
+
+For free-form requests, choose a configured provider and check its displayed
+model and access level. Opsis sends the prompt, model description, selected
+part ID, attachment ID if present, and up to 12 recent messages from this
+Model session. Part names, including the staged file name, and dimensions
+are visible to the provider. Mesh vertices, faces and file bytes stay local.
+
+The assistant can propose all the operations in sections 3–6 within the same
+limits as the inspector. For example, ask it to **Extrude a trapezoidal plate,
+cut a central 10 mm hole and give it a two-second hinge around its left edge**.
+Use named assemblies and parts for follow-ups. Ask for a simulation time in
+seconds to inspect a pose. An exploded view and a sampled pose are temporary.
+Opsis computes the displayed measurements and creates files locally from the
+assembled rest pose. A file saved from a preview includes those proposed edits,
+even if you later discard them.
+
+Only **Apply model** changes the board. A batch uses one history entry. Stop a
+pending request or discard its result to keep the current design. A stale
+proposal cannot be applied. Leaving Model closes the conversation and preview.
+Applied geometry survives. Diagram chat and its saved threads are separate.
 
 ## 3. Assemble and measure
 

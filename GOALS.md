@@ -4,6 +4,25 @@ Last reviewed: 2026-12-26.
 
 ## Current delivery
 
+**3D Model assistant (2026-12-26).** Extended the shared provider instructions
+and edit contract beyond primitives. A single reviewed proposal can now update
+materials, assemblies, profiles, Boolean tools, linked dimensions and all four
+joints. Opsis evaluates measurements and simulation samples locally. Attach
+STL or 3DFACE DXF, or save STL, DXF, GLB and parts CSV from a preview.
+Only accepted edits enter history. See the [bracket walkthrough](docs/MODELS-3D.md#2-propose-a-construction-or-follow-up)
+and [decisions](docs/REFACTORING.md#model-assistant-decisions-2026-12-26).
+
+Five failing demo tests caught property removals proposing deletion of the
+selected part. The corrected examples clear the property and preserve the
+part. Fake providers verify link repair, mesh privacy and desktop structured
+output. Two new browser tests initially targeted a label and a temporary
+download name incorrectly. The corrected tests use the named control and the
+suggested filename. Linux checks passed lint, typecheck, 26 Rust tests, 729
+Vitest tests on Node 26, Go vet, seven race-tested packages, native integration
+and 30 hidden WebView checks. All 107 browser scenarios passed on each host,
+including 11 Model scenarios. Live providers and other operating systems remain
+untested. Motion uses independent joints and CAD exchange uses faceted geometry.
+
 **Recovery, page variants and favorites (2026-12-26).** The three ranked
 follow-ups were requested after the maintenance delivery. Compare interrupted
 edits before autosave, duplicate a page with a fresh link and star boards privately.

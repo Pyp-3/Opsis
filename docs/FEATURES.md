@@ -22,7 +22,7 @@
 - Nested collapsible groups with optional boundaries, persistent concept notes and source links.
 - Reviewed text/Markdown, JSON and legacy OSG import; a read-only legacy database exporter produces reviewable bulk-import bundles. JSON, SVG, PNG, JPEG and Markdown export remain supported.
 - Named-account shared editing on one server, with owner-controlled invitations/revocation, revision checks and conflict recovery. Public visibility alone stays read-only.
-- [Page-local 3D models](MODELS-3D.md) with editable solids, reviewed generation, assemblies, measurements, extrusion and cuts, linked dimensions, joint playback, STL and DXF exchange, GLB export and material estimates.
+- [Page-local 3D models](MODELS-3D.md) with manual and assistant-guided assembly edits, extrusion, Boolean cuts and intersections, linked dimensions, joint playback and material estimates. Review staged STL or DXF meshes, then save geometry or a parts CSV from the preview.
 - A board can hold up to 30 **pages**. Flip through them with the arrows or Page Up/Down, or open the page list. Owners and editors can duplicate pages in one undoable edit and hide pages from viewers. Viewers receive a hidden page only through its own link.
 - **Anyone with the link**: a board can be opened read-only by anyone with its link, without an account, and without being listed: the live canvas of each page, the process player and the concepts. Public boards are also listed for every account on the server.
 - Pages throughout: chat can answer on a new page, MCP agents read and edit any page and manage pages, exports and the collection walkthrough cover every page, and comparison works page by page.
