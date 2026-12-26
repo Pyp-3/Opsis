@@ -79,6 +79,7 @@ it('reports first contact on the actual gravity-driven path and a rotating hinge
     parts: [slider, { ...other, position: [0, -300, 0] }],
   });
   expect(scanMotion(scene, 1).pairs[0]!.seconds).toBeCloseTo(0.2, 6);
+  expect(scanMotion(scene, 1).pairs[0]!.state).toBe('contact');
   const hinge: ModelPart = {
     ...box,
     size: [100, 2, 2],

@@ -48,6 +48,11 @@ export function scanMotion(solids: Solid[], duration: number, limit = 8_000_000)
     }
     if (!a.part.joint && !b.part.joint) return;
     let possible = Infinity;
+    const at = (seconds: number) => {
+      spend(budget, a.faces.length + b.faces.length);
+      const [one, two] = pose([a, b], seconds) as [Solid, Solid];
+      return contact(one, two, budget);
+    };
     function search(lo: number, hi: number, depth: number): boolean {
       spend(budget, a.faces.length + b.faces.length);
       const mid = (lo + hi) / 2;
@@ -57,10 +62,22 @@ export function scanMotion(solids: Solid[], duration: number, limit = 8_000_000)
       if (depth < 26 && hi - lo > 1e-8)
         return search(lo, mid, depth + 1) || search(mid, hi, depth + 1);
       for (const t of [lo, mid, hi]) {
-        const [one, two] = pose([a, b], t) as [Solid, Solid];
-        const state = contact(one, two, budget);
+        let state = at(t);
         if (state) {
-          pairs.push({ ...pair, state, seconds: t });
+          // The first sampled hit can be a few microns inside the other
+          // body. Refine this bracket so seeking the hit shows tangency.
+          let lower = lo,
+            seconds = t;
+          for (let i = 0; state === 'overlap' && i < 32; i++) {
+            const trial = (lower + seconds) / 2;
+            if (trial === lower || trial === seconds) break;
+            const hit = at(trial);
+            if (hit) {
+              seconds = trial;
+              state = hit;
+            } else lower = trial;
+          }
+          pairs.push({ ...pair, state, seconds });
           if (t - possible > 1e-5) uncertain = true;
           return true;
         }
