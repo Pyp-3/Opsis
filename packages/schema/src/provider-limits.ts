@@ -255,14 +255,14 @@ const durationLabel = (minutes: number | null) =>
  */
 export function codexLimitsFromRateLimits(result: unknown, now: Date): ProviderLimits | null {
   const root = record(result);
-  const main = record(root?.rateLimits);
+  const main = record(root?.rateLimits) ?? record(record(root?.rateLimitsByLimitId)?.codex);
   if (!root || !main) return null;
   const byId = record(root.rateLimitsByLimitId) ?? {};
   const limits: Json[] = [
     main,
-    ...Object.values(byId).flatMap((value): Json[] => {
+    ...Object.entries(byId).flatMap(([key, value]): Json[] => {
       const entry = record(value);
-      return entry ? [entry] : [];
+      return entry ? [{ ...entry, limitId: entry.limitId ?? key }] : [];
     }),
   ];
   const seen = new Set<string>();
@@ -327,7 +327,12 @@ export function windowAppliesTo(window: ProviderLimitWindow, model: string): boo
   if (window.models === null) return true;
   const family = window.models.toLowerCase();
   const id = model.toLowerCase();
-  return id === family || id.includes(family) || family.includes(id);
+  // Family names like Sonnet match a versioned Claude ID. A complete Codex
+  // slug must never mark another tier with the same prefix as exhausted.
+  return (
+    id === family.replace(/\s+/gu, '-') ||
+    (/^[a-z]+$/.test(family) && id.split('-').includes(family))
+  );
 }
 
 export type LimitStanding = {
@@ -366,7 +371,14 @@ export function limitStanding(
     limits.windows.every(
       (window) => window.resetsAt !== null && Date.parse(window.resetsAt) <= now.getTime(),
     );
-  if (limits.status === 'limited' && !everyWindowPassed)
+  const expiredFull = limits.windows.some(
+    (window) =>
+      window.models === null &&
+      (window.usedPercent ?? 0) >= 100 &&
+      window.resetsAt !== null &&
+      Date.parse(window.resetsAt) <= now.getTime(),
+  );
+  if (limits.status === 'limited' && !everyWindowPassed && !expiredFull)
     return { state: 'limited', window: fullest ?? null, resetsAt: fullest?.resetsAt ?? null };
   if (!fullest)
     return { state: limits.windows.length ? 'ok' : 'unknown', window: null, resetsAt: null };

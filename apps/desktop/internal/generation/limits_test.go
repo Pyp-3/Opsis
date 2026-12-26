@@ -119,3 +119,37 @@ func TestLimitsReportAMissingCLI(t *testing.T) {
 		t.Fatalf("missing CLI: %s", data)
 	}
 }
+
+type delayedLimitRunner struct {
+	*limitRunner
+	started chan struct{}
+	resume  chan struct{}
+}
+
+func (r *delayedLimitRunner) Run(ctx context.Context, req harness.Request, onLine func(string)) (string, error) {
+	if slices.Contains(req.Args, "/usage") {
+		close(r.started)
+		<-r.resume
+	}
+	return r.limitRunner.Run(ctx, req, onLine)
+}
+
+func TestLateCheckRetainsNewerUsageReport(t *testing.T) {
+	fakeExecutable(t, "claude")
+	runner := &delayedLimitRunner{&limitRunner{checks: map[string]int{}, t: t}, make(chan struct{}), make(chan struct{})}
+	tracker := NewLimits(engineFor(t, runner))
+	done := make(chan struct{})
+	go func() { tracker.Refresh(context.Background(), []string{"claude"}); close(done) }()
+	select {
+	case <-runner.started:
+	case <-done:
+		t.Fatal("check did not run")
+	}
+	tracker.Observe(context.Background(), json.RawMessage(`{"provider":"claude","source":"request","observedAt":"2026-10-12T18:00:00.000Z","status":"warning","plan":null,"windows":[{"id":"session","label":"Session","models":null,"usedPercent":87,"resetsAt":null,"windowMinutes":300}]}`))
+	close(runner.resume)
+	<-done
+	saved, _ := json.Marshal(tracker.Snapshot())
+	if !strings.Contains(string(saved), `"usedPercent":87`) {
+		t.Fatal("newer report lost", string(saved))
+	}
+}

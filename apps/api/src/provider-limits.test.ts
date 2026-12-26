@@ -220,3 +220,18 @@ describe('limit routes', () => {
     }
   });
 });
+
+it('keeps newer request windows when an earlier subscription check finishes late', async () => {
+  let release!: (value: ProviderLimits) => void;
+  const tracker = new ProviderLimitsTracker(
+    () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  );
+  const pending = tracker.refresh(['claude']);
+  tracker.observe(report('claude', 87, 'request'));
+  release(report('claude', 10));
+  await pending;
+  expect(tracker.snapshot().providers[0]?.limits?.windows[0]?.usedPercent).toBe(87);
+});

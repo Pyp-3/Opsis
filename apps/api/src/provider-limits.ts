@@ -83,13 +83,20 @@ export class ProviderLimitsTracker {
         if (entry.pending) return entry.pending;
         if (this.clock() - entry.freshAt < this.intervalMs) return;
         entry.freshAt = this.clock();
+        const before = entry.limits;
         entry.pending = this.check(provider)
           .then(
             (limits) => {
-              if (limits) entry.limits = mergeProviderLimits(entry.limits, limits);
+              if (entry.limits !== before) {
+                if (limits && entry.limits)
+                  entry.limits = mergeProviderLimits(limits, entry.limits);
+                return;
+              }
+              if (limits) entry.limits = mergeProviderLimits(before, limits);
               entry.problem = limits ? null : PROBLEMS.none;
             },
             (error: unknown) => {
+              if (entry.limits !== before) return;
               if (error instanceof LimitChecksOff) {
                 entry.problem = PROBLEMS.off;
                 return;

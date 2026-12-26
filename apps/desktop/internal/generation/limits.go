@@ -22,10 +22,11 @@ var limitProblems = map[string]string{
 }
 
 type limitEntry struct {
-	limits  json.RawMessage
-	problem string
-	freshAt time.Time
-	pending chan struct{}
+	limits       json.RawMessage
+	problem      string
+	freshAt      time.Time
+	pending      chan struct{}
+	observations uint64
 }
 
 // Limits mirrors the browser API's tracker (apps/api/src/provider-limits.ts): the latest report
@@ -77,6 +78,7 @@ func (l *Limits) Observe(ctx context.Context, report json.RawMessage) {
 	defer l.mu.Unlock()
 	entry := l.entry(shape.Provider)
 	entry.limits, entry.problem, entry.freshAt = merged, "", l.now()
+	entry.observations++
 }
 
 // Refresh checks each provider whose report is older than the interval and waits for them.
@@ -99,7 +101,7 @@ func (l *Limits) Refresh(ctx context.Context, providers []string) {
 		}
 		done := make(chan struct{})
 		entry.pending, entry.freshAt = done, l.now()
-		previous := entry.limits
+		previous, observations := entry.limits, entry.observations
 		l.mu.Unlock()
 		wait = append(wait, done)
 		go func() {
@@ -107,7 +109,19 @@ func (l *Limits) Refresh(ctx context.Context, providers []string) {
 			check, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			defer cancel()
 			limits, problem := l.check(check, provider, previous)
+			// Serialize only the merge, never the process wait, with Observe.
+			l.observing.Lock()
+			defer l.observing.Unlock()
 			l.mu.Lock()
+			if observations != entry.observations {
+				current := entry.limits
+				l.mu.Unlock()
+				problem = ""
+				if limits != nil {
+					limits, _ = l.merge(check, limits, current)
+				}
+				l.mu.Lock()
+			}
 			if limits != nil {
 				entry.limits = limits
 			}

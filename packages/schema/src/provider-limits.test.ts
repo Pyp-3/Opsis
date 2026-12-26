@@ -241,3 +241,27 @@ describe('merging and standing', () => {
     expect(limitStanding(limited, 'opus', new Date('2026-10-18T00:00:00Z')).state).toBe('ok');
   });
 });
+
+it('stops counting a full session after reset even with a later weekly window', () => {
+  const report = claudeLimitsFromUsageText(
+    'Current session: 100% used · resets 6pm (UTC)\nCurrent week (all models): 20% used · resets Oct 17, 11am (UTC)',
+    now,
+  );
+  expect(limitStanding(report, 'opus', now).state).toBe('limited');
+  expect(limitStanding(report, 'opus', new Date('2026-10-12T19:00:00Z')).state).toBe('ok');
+});
+
+it('keeps distinct model IDs separate and honors the bucket key when limitId is missing', () => {
+  const report = codexLimitsFromRateLimits(
+    {
+      rateLimits: { limitId: 'codex', primary: { usedPercent: 20 } },
+      rateLimitsByLimitId: {
+        'codex-special': { normalModelSlug: 'gpt-6-sol', primary: { usedPercent: 100 } },
+      },
+    },
+    now,
+  );
+  expect(limitStanding(report, 'gpt-6-sol', now).state).toBe('limited');
+  expect(limitStanding(report, 'gpt-6', now).state).toBe('ok');
+  expect(limitStanding(report, 'gpt-6-sol-mini', now).state).toBe('ok');
+});
