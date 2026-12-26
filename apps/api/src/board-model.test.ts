@@ -228,14 +228,14 @@ it('repairs a rotated cutter that misses the base and identifies both parts', as
   expect(result.json().scene.parts[1].position).toEqual([0, 50, 0]);
 });
 
-it.each(['across the shaft', 'motor on shaft'])(
+it.each(['across the shaft', 'motor on shaft', 'shaft too wide for bore'])(
   'repairs a wheel with axial bore and %s',
   async (fault) => {
     const complete = vi.fn(async (request: LLMRequest) => {
       const repaired = request.user.includes('Align all three cylinders along X');
       const wrongPart = !repaired && fault === 'motor on shaft';
       const joint = { kind: 'motor', axis: 'X', pivot: [0, 0, 0], travel: 360, period: 1 };
-      const rotation = repaired || wrongPart ? [0, 0, -90] : [90, 0, 0];
+      const rotation = repaired || fault !== 'across the shaft' ? [0, 0, -90] : [90, 0, 0];
       const cylinder = (id: string, size: number[]) => ({
         ...modelPart(id, 'cylinder', 0),
         size,
@@ -247,7 +247,10 @@ it.each(['across the shaft', 'motor on shaft'])(
         remove: [],
         upsert: [
           {
-            ...cylinder('shaft', [20, 160, 20]),
+            ...cylinder(
+              'shaft',
+              !repaired && fault === 'shaft too wide for bore' ? [160, 20, 20] : [20, 160, 20],
+            ),
             rotation: [0, 0, 90],
             joint: wrongPart ? joint : undefined,
           },

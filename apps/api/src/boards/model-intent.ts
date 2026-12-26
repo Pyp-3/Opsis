@@ -42,16 +42,25 @@ export function axisProblem(prompt: string, before: ModelScene, after: ModelScen
   const cylinders = added.filter((p) => p.shape === 'cylinder');
   const bored = cylinders.filter((p) => p.operation?.kind === 'subtract');
   const wheel = bored.length === 1 ? bored[0] : undefined;
-  if (cylinders.length !== 3 || !wheel || !cylinders.some((p) => p.id === wheel.operation?.tool))
-    return;
+  const tool = cylinders.find((p) => p.id === wheel?.operation?.tool);
+  const spindle = cylinders.find((p) => p !== wheel && p !== tool);
   const axis = axes.find((a) => a === shaft[1]?.toUpperCase());
+  if (cylinders.length !== 3 || !wheel || !tool || !spindle || !axis) return;
+
+  const [sx, , sz] = resolvedSize(spindle, after.parts);
+  const [dx, length, dz] = resolvedSize(tool, after.parts);
+  const [, width] = resolvedSize(wheel, after.parts);
+  // Compare the largest transverse spans. Even a rotated ellipse cannot
+  // pass through an opening smaller than its major diameter.
+  const tooWide = Math.max(sx, sz) > Math.max(dx, dz) + 1e-7;
   if (
-    axis &&
-    (wheel.joint?.kind !== 'motor' ||
-      wheel.joint.axis !== axis ||
-      cylinders.some((p) => worldAxis([0, 1, 0], p.rotation) !== axis))
+    tooWide ||
+    length < width ||
+    wheel.joint?.kind !== 'motor' ||
+    wheel.joint.axis !== axis ||
+    cylinders.some((p) => worldAxis([0, 1, 0], p.rotation) !== axis)
   ) {
     const rotation = { X: '[0,0,90]', Y: '[0,0,0]', Z: '[90,0,0]' }[axis];
-    return `Align all three cylinders along ${axis}: use rotation ${rotation} for shaft, wheel and axial bore and put the motor on the bored wheel ${wheel.id}, axis ${axis}.`;
+    return `Align all three cylinders along ${axis}: use rotation ${rotation} for shaft, wheel and axial bore and put the motor on the bored wheel ${wheel.id}, axis ${axis}. Keep local sizes [diameter,length,diameter] before rotation. The shaft must fit the bore and the cut must span the wheel width.`;
   }
 }
