@@ -40,7 +40,7 @@ export function bounds(solids: Solid[]) {
   return { center: scale(add(low, high), 0.5), size: subtract(high, low) };
 }
 /** Outward winding supports lighting, signed volume and solid exports. */
-export function primitive(part: ModelPart, bore?: V): Triangle[] {
+export function primitive(part: ModelPart, bore?: V, segments?: number): Triangle[] {
   const [w, h, d] = scale(part.size, 0.5);
   const faces: Triangle[] = [];
   function point(x: number, y: number, z: number) {
@@ -71,23 +71,25 @@ export function primitive(part: ModelPart, bore?: V): Triangle[] {
         faces.push([front[0]!, front[i]!, front[next]!], [back[0]!, back[next]!, back[i]!]);
     }
   } else if (part.shape === 'sphere') {
+    const longitude = segments ?? 24,
+      latitude = longitude / 2;
     const at = (i: number, j: number) => {
-      if (j === 0 || j === 12) return point(0, j === 0 ? 1 : -1, 0);
-      const u = ((i % 24) * Math.PI) / 12,
-        t = (j * Math.PI) / 12;
+      if (j === 0 || j === latitude) return point(0, j === 0 ? 1 : -1, 0);
+      const u = ((i % longitude) * Math.PI) / latitude,
+        t = (j * Math.PI) / latitude;
       return point(Math.sin(t) * Math.cos(u), Math.cos(t), Math.sin(t) * Math.sin(u));
     };
-    for (let i = 0; i < 24; i++)
-      for (let j = 0; j < 12; j++) {
+    for (let i = 0; i < longitude; i++)
+      for (let j = 0; j < latitude; j++) {
         const a = at(i, j),
           b = at(i + 1, j),
           c = at(i + 1, j + 1),
           d = at(i, j + 1);
         if (j > 0) faces.push([a, b, c]);
-        if (j < 11) faces.push([a, c, d]);
+        if (j < latitude - 1) faces.push([a, c, d]);
       }
   } else {
-    const n = part.shape === 'box' ? 4 : 32;
+    const n = part.shape === 'box' ? 4 : (segments ?? 32);
     const rim = (i: number, y: number, inner = false) => {
       const angle = radians(((i % n) * 360) / n);
       return part.shape === 'box'

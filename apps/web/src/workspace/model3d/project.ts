@@ -1,8 +1,21 @@
 import type { Vector3 as V } from '@opsis/schema';
-import { bounds, cross, dot, normal, radians, subtract, unit, type Solid } from './geometry';
+import { lightMeter, surfaceNormals } from './lighting';
+import { bounds, cross, dot, radians, subtract, type Solid } from './geometry';
 
 export const homeView = { yaw: 32, pitch: 26, zoom: 1, x: 0, y: 0 };
 export type Camera = typeof homeView;
+
+// Screen coordinates are fractions of the viewport, including any previous pan.
+export function zoomAt(view: Camera, factor: number, x = 0.5, y = 0.5): Camera {
+  const zoom = Math.max(0.1, Math.min(40, view.zoom * factor));
+  const shift = 1 - zoom / view.zoom;
+  return {
+    ...view,
+    zoom,
+    x: view.x + (x - 0.5 - view.x) * shift,
+    y: view.y + (y - 0.5 - view.y) * shift,
+  };
+}
 
 /** Orthographic millimetre space. Larger Z in the camera basis is nearer the reader. */
 export function projection(
@@ -10,7 +23,7 @@ export function projection(
   camera: Camera,
   width: number,
   height: number,
-  frame: ReturnType<typeof bounds> & { fit?: boolean } = bounds(solids),
+  frame = bounds(solids),
 ) {
   const { size, center } = frame;
   const yaw = radians(camera.yaw),
@@ -22,12 +35,15 @@ export function projection(
     Math.cos(yaw) * Math.cos(pitch),
   ];
   const up = cross(forward, right);
-  const span = Math.max(1, Math.hypot(...size));
+
   const extent = (axis: V) =>
     size[0] * Math.abs(axis[0]) + size[1] * Math.abs(axis[1]) + size[2] * Math.abs(axis[2]);
-  const pixels = frame.fit
-    ? Math.min((width * 0.82) / extent(right), (height * 0.69) / extent(up)) * camera.zoom
-    : (Math.min(width, height) * 0.82 * camera.zoom) / span;
+  // Project the bounding box on both axes, including the motion envelope.
+  const pixels =
+    Math.min(
+      (width * 0.82) / Math.max(0.001, extent(right)),
+      (height * 0.69) / Math.max(0.001, extent(up)),
+    ) * camera.zoom;
   const project = (point: V): V => {
     const p = subtract(point, center);
     return [
@@ -46,20 +62,20 @@ export function renderModel(
   camera: Camera,
   image: ImageData,
   selected: string | null,
-  frame: ReturnType<typeof bounds> & { fit?: boolean } = bounds(solids),
+  frame = bounds(solids),
 ) {
   const { width, height, data } = image;
   const { project, forward, up, right } = projection(solids, camera, width, height, frame);
+  const light = lightMeter(forward, up, right);
   const depth = new Float32Array(width * height).fill(-Infinity);
   const hit = new Int16Array(width * height).fill(-1);
   for (const [index, solid] of solids.entries()) {
     const color = parseInt(solid.part.color.slice(1), 16);
-    for (const face of solid.faces) {
-      const n = unit(normal(face));
-      const light = 0.5 + 0.32 * dot(n, forward) + 0.28 * dot(n, up) - 0.17 * dot(n, right);
-      const r = (color >> 16) * light,
-        g = ((color >> 8) & 255) * light,
-        b = (color & 255) * light;
+    const r = color >> 16,
+      g = (color >> 8) & 255,
+      b = color & 255;
+    const normals = surfaceNormals(solid);
+    for (const [faceIndex, face] of solid.faces.entries()) {
       const [x, y, z] = project(face[0]),
         [x1, y1, z1] = project(face[1]),
         [x2, y2, z2] = project(face[2]);
@@ -73,6 +89,11 @@ export function renderModel(
         xmax = Math.min(width - 1, Math.max(x, x1, x2));
       const ymin = Math.max(0, Math.ceil(Math.min(y, y1, y2))),
         ymax = Math.min(height - 1, Math.max(y, y1, y2));
+      if (xmin > xmax || ymin > ymax) continue;
+      const [a0, a1, a2] = normals[faceIndex]!;
+      const first = light(a0);
+      const du = a0 === a1 ? 0 : light(a1) - first,
+        dv = a0 === a2 ? 0 : light(a2) - first;
       for (let j = ymin; j <= ymax; j++)
         for (let i = xmin; i <= xmax; i++) {
           const u = ((i - x) * d - (j - y) * e) / det,
@@ -83,9 +104,10 @@ export function renderModel(
           if (depth[k]! >= at) continue;
           hit[k] = index;
           depth[k] = at;
-          data[k * 4] = r;
-          data[k * 4 + 1] = g;
-          data[k * 4 + 2] = b;
+          const intensity = first + du * u + dv * v;
+          data[k * 4] = r * intensity;
+          data[k * 4 + 1] = g * intensity;
+          data[k * 4 + 2] = b * intensity;
           data[k * 4 + 3] = 255;
         }
     }

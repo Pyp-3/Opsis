@@ -399,3 +399,36 @@
 .canvas-model:has(.town-stats) .motion-readout {
   top: max(82px, 16%);
 }
+
+.model-viewport {
+  container-type: inline-size;
+}
+.model-viewport canvas:focus-visible {
+  outline: 2px solid #97deff;
+  outline-offset: -3px;
+}
+.model-views button:hover:not(:disabled) {
+  background: #324e65;
+  color: white;
+  border-color: #aadaf6;
+}
+@container (max-width: 520px) {
+  .model-views {
+    gap: 3px;
+    top: 7px;
+    left: 6px;
+    right: 6px;
+  }
+  .model-views button {
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+  .model-hint {
+    font-size: 11px;
+  }
+}
+@media (pointer: coarse) {
+  .model-hint:not(.town-hint) {
+    display: none;
+  }
+}

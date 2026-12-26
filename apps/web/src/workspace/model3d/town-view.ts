@@ -11,7 +11,7 @@ export function townFrame(a: Frame, b: Frame) {
     low[i] = Math.min(a.center[i] - a.size[i] / 2, b.center[i] - b.size[i] / 2);
     high[i] = Math.max(a.center[i] + a.size[i] / 2, b.center[i] + b.size[i] / 2);
   }
-  return { center: scale(add(low, high), 0.5), size: subtract(high, low), fit: true };
+  return { center: scale(add(low, high), 0.5), size: subtract(high, low) };
 }
 
 export function drawTown(

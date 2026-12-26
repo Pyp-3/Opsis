@@ -3,7 +3,7 @@ import type { ModelScene } from '@opsis/schema';
 import { ModelViewport } from './ModelViewport';
 import { buildSolids } from './solids';
 import { bounds } from './geometry';
-import { displacement, motionBounds, pose } from './motion';
+import { displacement, motionBounds } from './motion';
 import './model.css';
 
 export default function CanvasViewport({
@@ -22,7 +22,6 @@ export default function CanvasViewport({
     () => (moving ? motionBounds(solids, 'sweep') : bounds(solids)),
     [moving, solids],
   );
-  const display = useMemo(() => pose(solids, seconds ?? 0), [solids, seconds]);
   const mover = solids.find((s) => s.part.joint && (!partId || s.part.id === partId))?.part;
   const joint = mover?.joint;
   return (
@@ -30,7 +29,7 @@ export default function CanvasViewport({
       <ModelViewport
         seconds={seconds ?? 0}
         scene={scene}
-        solids={display}
+        solids={solids}
         selected={partId ?? selected}
         select={select}
         frame={frame}

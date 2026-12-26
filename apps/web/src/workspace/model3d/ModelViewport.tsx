@@ -1,9 +1,12 @@
+import { shadedSurfaces } from './lighting';
+import { pose } from './motion';
+import { useModelCamera } from './useModelCamera';
 import { buildTown } from './town';
 import { drawTown, townFrame } from './town-view';
 import { TownMotion } from './TownMotion';
 import { useMemo, useEffect, useRef, useState } from 'react';
-import { Focus, Plus, Minus } from 'lucide-react';
-import type { Solid, bounds } from './geometry';
+import { Focus, Plus, Minus, ScanSearch } from 'lucide-react';
+import { type Solid, bounds } from './geometry';
 import { paintWireframe } from './wireframe';
 import type { ModelScene } from '@opsis/schema';
 import { homeView, projection, renderModel } from './project';
@@ -11,7 +14,7 @@ import { homeView, projection, renderModel } from './project';
 export function ModelViewport({
   scene,
   onWireframe,
-  solids,
+  solids: rest,
   frame: solidFrame,
   seconds = 0,
   selected,
@@ -33,13 +36,37 @@ export function ModelViewport({
   const [streets, setStreets] = useState<ReturnType<typeof drawTown>>();
   const [override, setOverride] = useState<boolean | null>(null);
   const wireframe = (!onWireframe ? override : null) ?? scene.wireframe ?? false;
+  const surfaces = useMemo(
+    () => (wireframe ? rest : shadedSurfaces(rest, scene.parts)),
+    [rest, wireframe, scene.parts],
+  );
+  const solids = useMemo(() => pose(surfaces, seconds), [surfaces, seconds]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hit = useRef<Int16Array | null>(null);
   const home = town ? { ...homeView, pitch: 36 } : homeView;
-  const [view, setView] = useState(home);
-  const drag = useRef<{ x: number; y: number; pan: boolean; start: typeof view } | null>(null);
-  const zoom = (factor: number) =>
-    setView((v) => ({ ...v, zoom: Math.max(0.1, Math.min(15, v.zoom * factor)) }));
+  const { view, setView, zoom, reset, preset, controls } = useModelCamera(
+    canvas,
+    home,
+    (clientX, clientY) => {
+      const el = canvas.current!,
+        r = el.getBoundingClientRect();
+      const x = Math.floor(((clientX - r.left) * el.width) / r.width),
+        y = Math.floor(((clientY - r.top) * el.height) / r.height);
+      select(solids[hit.current?.[y * el.width + x] ?? -1]?.part.id ?? null);
+    },
+  );
+  const active = solids.find((s) => s.part.id === selected && s.faces.length);
+  function frameSelected() {
+    if (!active || !canvas.current) return;
+    const { width, height } = canvas.current;
+    const target = bounds([active]);
+    const atHome = { ...view, zoom: 1, x: 0, y: 0 };
+    const { pixels } = projection(solids, atHome, width, height, frame);
+    const desired = projection([active], atHome, width, height, target).pixels;
+    const close = { ...atHome, zoom: Math.min(40, desired / pixels) };
+    const [x, y] = projection(solids, close, width, height, frame).project(target.center);
+    setView({ ...close, x: 0.5 - x / width, y: 0.5 - y / height });
+  }
   useEffect(() => {
     const element = canvas.current!;
     const context = element.getContext('2d');
@@ -48,7 +75,11 @@ export function ModelViewport({
       const w = element.clientWidth,
         h = element.clientHeight;
       if (!w || !h || !context) return;
-      const ratio = Math.min(devicePixelRatio, Math.sqrt(1_500_000 / (w * h)));
+      // Supersample shaded edges on low-DPI displays. Bound buffer size on large monitors.
+      const ratio = Math.min(
+        wireframe || !solids.length ? devicePixelRatio : Math.max(2, devicePixelRatio),
+        Math.sqrt(2_000_000 / (w * h)),
+      );
       element.width = Math.max(1, Math.round(w * ratio));
       element.height = Math.max(1, Math.round(h * ratio));
       const camera = projection(solids, view, element.width, element.height, frame);
@@ -86,50 +117,9 @@ export function ModelViewport({
       <canvas
         aria-label="3D model viewport"
         ref={canvas}
-        onWheel={(e) => zoom(Math.exp(-e.deltaY * 0.001))}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = {
-            x: e.clientX,
-            y: e.clientY,
-            pan: e.shiftKey || e.button === 1,
-            start: view,
-          };
-        }}
-        onPointerMove={(e) => {
-          if (!drag.current) return;
-          const { start, pan, x, y } = drag.current;
-          const dx = e.clientX - x,
-            dy = e.clientY - y;
-          if (Math.hypot(dx, dy) < 3) return;
-          setView(
-            pan
-              ? {
-                  ...start,
-                  x: start.x + dx / e.currentTarget.clientWidth,
-                  y: start.y + dy / e.currentTarget.clientHeight,
-                }
-              : {
-                  ...start,
-                  yaw: start.yaw - dx * 0.48,
-                  pitch: Math.min(90, Math.max(-90, start.pitch + dy * 0.48)),
-                },
-          );
-        }}
-        onPointerUp={(e) => {
-          const start = drag.current;
-          drag.current = null;
-          if (!start || start.pan || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 3)
-            return;
-          const el = e.currentTarget,
-            r = el.getBoundingClientRect();
-          const x = Math.floor(((e.clientX - r.left) * el.width) / r.width),
-            y = Math.floor(((e.clientY - r.top) * el.height) / r.height);
-          select(solids[hit.current?.[y * el.width + x] ?? -1]?.part.id ?? null);
-        }}
-        onLostPointerCapture={() => {
-          drag.current = null;
-        }}
+        tabIndex={0}
+        aria-description="Arrow keys orbit. Shift and arrows pan. Plus and minus zoom. Home fits the model."
+        {...controls}
       />
       {town &&
         streets &&
@@ -144,20 +134,35 @@ export function ModelViewport({
         >
           Wireframe
         </button>
-        <button title="Fit model" aria-label="Fit model" onClick={() => setView(home)}>
+        <button title="Fit model" aria-label="Fit model" onClick={reset}>
           <Focus size={16} />
         </button>
+        {active && (solids.length > 1 || town) && (
+          <button
+            title="Frame selected part"
+            aria-label="Frame selected part"
+            onClick={frameSelected}
+          >
+            <ScanSearch size={16} />
+          </button>
+        )}
         <button aria-label="Zoom model out" onClick={() => zoom(0.8)}>
           <Minus size={16} />
         </button>
         <button aria-label="Zoom model in" onClick={() => zoom(1.25)}>
           <Plus size={16} />
         </button>
-        <button onClick={() => setView({ ...homeView, yaw: 0, pitch: 0 })}>Front</button>
-        <button onClick={() => setView({ ...homeView, yaw: 90, pitch: 0 })}>Side</button>
-        <button onClick={() => setView({ ...homeView, yaw: 0, pitch: 90 })}>Top</button>
+        <button
+          title="Isometric"
+          onClick={() => preset(45, (Math.atan(1 / Math.sqrt(2)) * 180) / Math.PI)}
+        >
+          Iso
+        </button>
+        <button onClick={() => preset(0, 0)}>Front</button>
+        <button onClick={() => preset(90, 0)}>Side</button>
+        <button onClick={() => preset(0, 90)}>Top</button>
       </div>
-      <p className="model-hint">
+      <p className={town ? 'model-hint town-hint' : 'model-hint'}>
         {town
           ? town.boxes.length +
             ' buildings · ' +

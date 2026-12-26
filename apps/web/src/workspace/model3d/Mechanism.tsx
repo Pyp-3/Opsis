@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { simulationDuration, type ModelScene, type ModelPart } from '@opsis/schema';
-import { displacement, motionBounds, pose, type Joint } from './motion';
+import { displacement, motionBounds, type Joint } from './motion';
 import { ModelViewport } from './ModelViewport';
 import type { Solid } from './geometry';
 
@@ -134,7 +134,6 @@ export function Mechanism({
   );
   const t = duration ? Math.min(seconds, duration) : 0;
   const frame = useMemo(() => motionBounds(solids, 'sweep'), [solids]);
-  const display = useMemo(() => pose(solids, t), [solids, t]);
   useEffect(() => {
     if (!playing || !duration) return;
     let last = performance.now();
@@ -166,7 +165,7 @@ export function Mechanism({
         seconds={t}
         scene={scene}
         onWireframe={onWireframe}
-        solids={display}
+        solids={solids}
         selected={selected}
         select={select}
         frame={frame}
