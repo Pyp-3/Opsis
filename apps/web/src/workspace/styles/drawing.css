@@ -114,6 +114,34 @@
 .drawing-panel textarea {
   resize: vertical;
 }
+/* Account for the panel's vertical offset so every action stays reachable. */
+.drawing-panel:has(> .drawing-motion) {
+  max-height: min(calc(100% - 32px), calc(50% + 184px));
+}
+.drawing-motion {
+  min-width: 0;
+  border-bottom: 1px solid var(--bp-line);
+  padding-bottom: 10px;
+}
+.drawing-motion summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.drawing-motion small {
+  margin-left: 8px;
+  color: var(--bp-ink-2, var(--bp-ink));
+}
+.drawing-motion details > :not(summary),
+.drawing-motion > :not(summary) {
+  margin-top: 8px;
+}
+.drawing-motion .drawing-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.drawing-motion .drawing-delete {
+  color: var(--bp-gold);
+  font-weight: 600;
+}
 .drawing-inks {
   display: flex;
   flex-wrap: wrap;

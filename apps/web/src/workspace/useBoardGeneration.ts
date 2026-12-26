@@ -230,7 +230,16 @@ export function useBoardGeneration(commit: (board: BoardDocument) => void) {
           hasModel(previous.model3d) ||
           editsFocus);
       // The agent's own reply when it gave one, then where to find the result.
-      responseText.current = `${turn.current?.reply ?? `${candidate.title}\n${candidate.description}`}\n${reviewing ? 'A proposal is ready for review on Canvas.' : morePages.length ? `${morePages.length + 1} new pages are ready on Canvas.` : candidate.nodes.length ? 'The diagram is ready on Canvas.' : 'The drawing is ready on Canvas.'}`;
+      const destination = reviewing
+        ? 'A proposal is ready for review on Canvas.'
+        : morePages.length
+          ? `${morePages.length + 1} new pages are ready on Canvas.`
+          : candidate.drawings?.some((mark) => mark.motion)
+            ? 'Your animation is ready. Open Canvas and choose Play the process.'
+            : candidate.nodes.length
+              ? 'The diagram is ready on Canvas.'
+              : 'The drawing is ready on Canvas.';
+      responseText.current = `${turn.current?.reply ?? `${candidate.title}\n${candidate.description}`}\n${destination}`;
       if (reviewing && previous) {
         const changes = boardChanges(previous, candidate);
         for (const node of graph.nodes) {

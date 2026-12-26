@@ -1,4 +1,5 @@
 import { getViewportForBounds, type useReactFlow } from '@xyflow/react';
+import { drawingMotionBounds } from './drawing-playback';
 import { canvasContentBounds } from './canvas-footprints';
 import { NODE_WIDTH, NODE_HEIGHT } from './geometry';
 import type { Beat, BoardDocument } from '@opsis/schema';
@@ -53,16 +54,23 @@ export function followCanvasStep(
   const focus = index
     ? { ...revealed(beats, index), current, nodeId: beat.nodeId, edgeId: beat.edgeId }
     : null;
-  if (!board || beat.scene) return focus;
+  const animated = beat.scene?.drawing;
+  // The scene stays fully visible while its marks move. Keep the user's
+  // zoom and pan when advancing between its internal keyframes.
+  if (animated && beats[index - 1]?.scene?.drawing) return null;
+  if (!board || (beat.scene && !animated)) return focus;
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const point = beat.nodeId ? board.positions[beat.nodeId] : undefined;
-  if (current.size || (!index && board.drawings?.length)) {
-    const drawings = board.drawings?.filter((d) => !index || current.has(d.id)) ?? [];
-    const nodes = (point ? [point] : index ? [] : Object.values(board.positions)).map((p) => ({
-      ...p,
-      width: NODE_WIDTH,
-      height: NODE_HEIGHT,
-    }));
+  if (animated || current.size || (!index && board.drawings?.length)) {
+    const drawings = board.drawings?.filter((d) => animated || !index || current.has(d.id)) ?? [];
+    const nodes = (point ? [point] : index && !animated ? [] : Object.values(board.positions)).map(
+      (p) => ({
+        ...p,
+        width: NODE_WIDTH,
+        height: NODE_HEIGHT,
+      }),
+    );
+    if (animated) nodes.push(...drawingMotionBounds(board));
     const bounds = canvasContentBounds({ ...board, drawings }, nodes);
     if (bounds) {
       const canvas = document.querySelector('.blueprint');
@@ -77,8 +85,8 @@ export function followCanvasStep(
         1.5,
         { x: '12%', top: '12%', bottom: `${bottom}px` },
       );
-      void flow.setViewport(viewport, { duration: still ? 0 : 500 });
-      return focus;
+      void flow.setViewport(viewport, { duration: still || animated ? 0 : 500 });
+      return animated ? null : focus;
     }
   }
   if (point) {

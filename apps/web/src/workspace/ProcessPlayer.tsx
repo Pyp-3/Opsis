@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { CanvasModel } from './CanvasModel';
 import { useProcessPlayback, SPEEDS, rememberVoice } from './useProcessPlayback';
@@ -43,6 +43,7 @@ export function ProcessPlayer({
   board,
   disabled,
   onBeat,
+  onDrawingTime,
   stage,
   onClose,
   illustration,
@@ -51,6 +52,7 @@ export function ProcessPlayer({
   board: BoardDocument;
   disabled: boolean;
   onBeat: (beats: Beat[], index: number) => void;
+  onDrawingTime?: (seconds: number | null) => void;
   onClose: () => void;
   stage?: RefObject<HTMLDivElement | null>;
   illustration?: IllustrationControl;
@@ -79,8 +81,18 @@ export function ProcessPlayer({
     beat,
     last,
     go,
+    track,
+    seek,
     toggle,
   } = useProcessPlayback(board, disabled, onBeat);
+  const drawing = beat.scene?.drawing;
+  useLayoutEffect(() => {
+    if (drawing) onDrawingTime?.(seconds);
+  }, [drawing, onDrawingTime, seconds]);
+  // Clear the canvas clock only when leaving animation, never between samples.
+  useLayoutEffect(() => {
+    if (drawing && onDrawingTime) return () => onDrawingTime(null);
+  }, [drawing, onDrawingTime]);
   const sample = process?.results.get(
     beat.nodeId ??
       (index === 0 ? board.nodes.find((node) => node.process?.op === 'source')?.id : '') ??
@@ -90,13 +102,20 @@ export function ProcessPlayer({
   const failure = beat.nodeId ? process?.failures.get(beat.nodeId) : undefined;
 
   const start = beat.scene?.from ?? 0;
-  const fraction = beat.scene?.to ? (seconds - start) / (beat.scene.to - start) : 0;
-  const ratio = (index + fraction) / Math.max(1, beats.length - 1);
+  const fraction = !drawing && beat.scene?.to ? (seconds - start) / (beat.scene.to - start) : 0;
+  const marker = (at: number) => track?.marker(at) ?? at;
+  const maximum = marker(beats.length - 1);
+  const value = drawing && track ? track.first + seconds : marker(index);
+  const ratio = maximum ? (value + fraction) / maximum : 0;
+  const elapsed =
+    drawing && track ? `${seconds.toFixed(2)} s / ${track.duration.toFixed(2)} s` : '';
+  const stepLabel = `Step ${index + 1} of ${beats.length}: ${beat.title}`;
   const voiceOptions =
     (naturalSupported && natural.status !== 'failed' ? NATURAL_VOICES.length : 0) + british.length;
   return (
     <section className="process-player" aria-label="Process player">
       {beat.scene &&
+        !drawing &&
         board.model3d &&
         stage?.current &&
         createPortal(
@@ -107,12 +126,15 @@ export function ProcessPlayer({
           />,
           stage.current,
         )}
-      <p className="player-caption" aria-live={playing ? 'off' : 'polite'}>
-        <span className="player-caption-body" key={beat.id}>
+      <p
+        className={drawing ? 'player-caption is-drawing' : 'player-caption'}
+        aria-live={playing ? 'off' : 'polite'}
+      >
+        <span className="player-caption-body" key={drawing ? 'animation' : beat.id}>
           <strong>{beat.title}</strong>
           <span>
             {beat.scene?.from !== undefined
-              ? `${seconds.toFixed(2)} s ${beat.narration}`
+              ? `${elapsed || seconds.toFixed(2) + ' s'} ${beat.narration}`
               : beat.narration}
           </span>
         </span>
@@ -176,7 +198,10 @@ export function ProcessPlayer({
           </button>
         </div>
         <div className="player-timeline">
-          <div className="player-track" style={{ ['--ratio' as string]: ratio }}>
+          <div
+            className={`player-track${drawing ? ' is-drawing' : ''}`}
+            style={{ ['--ratio' as string]: ratio }}
+          >
             <div className="player-track-inner" aria-hidden>
               <span className="player-track-rail">
                 <span className="player-track-fill" />
@@ -186,7 +211,7 @@ export function ProcessPlayer({
                   <span
                     key={item.id}
                     className={`player-track-tick ${at <= index ? 'is-reached' : ''}`}
-                    style={{ left: `${(at / Math.max(1, beats.length - 1)) * 100}%` }}
+                    style={{ left: `${maximum ? (marker(at) / maximum) * 100 : 0}%` }}
                   />
                 ))}
               <span className="player-track-thumb" />
@@ -195,13 +220,22 @@ export function ProcessPlayer({
               className="player-scrubber"
               type="range"
               min={0}
-              max={beats.length - 1}
-              step={1}
-              value={index}
+              max={maximum}
+              step={track?.step ?? 1}
+              value={value}
               disabled={disabled}
               aria-label="Process timeline"
-              aria-valuetext={`Step ${index + 1} of ${beats.length}: ${beat.title}`}
-              onChange={(event) => go(Number(event.target.value))}
+              aria-valuetext={elapsed ? `${stepLabel}, ${elapsed}` : stepLabel}
+              onChange={(event) => seek(Number(event.target.value))}
+              onKeyDown={(event) => {
+                // Native hundredths would round straight back to the same graph or 3D step.
+                if (!track) return;
+                const forward = event.key === 'ArrowRight' || event.key === 'ArrowUp';
+                if (!forward && event.key !== 'ArrowLeft' && event.key !== 'ArrowDown') return;
+                if (drawing && (forward ? seconds < track.duration : seconds > 0)) return;
+                event.preventDefault();
+                go(index + (forward ? 1 : -1));
+              }}
             />
           </div>
           <span className="player-count" aria-hidden>

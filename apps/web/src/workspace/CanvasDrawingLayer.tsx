@@ -1,9 +1,11 @@
 import type { PlaybackFocus } from './useBoardDiagram';
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { motionPivot, type DrawingClock } from './drawing-playback';
 import { useViewport, ViewportPortal } from '@xyflow/react';
 import {
   absoluteDrawing,
   drawingBounds,
+  drawingPose,
   drawingFrame,
   footnoteMarkLabel,
   footnoteMarks,
@@ -35,6 +37,7 @@ export function DrawingLayer({
   drawing,
   provisional,
   playback,
+  clock,
 }: {
   drawing: {
     board: BoardDocument | null;
@@ -50,6 +53,7 @@ export function DrawingLayer({
    * answer is validated and reviewed. Ones attached to a concept not yet on the canvas wait.
    */
   playback?: PlaybackFocus | null;
+  clock?: DrawingClock | undefined;
   provisional?: readonly AgentDrawing[] | undefined;
 }) {
   const { x, y, zoom } = useViewport();
@@ -95,6 +99,16 @@ export function DrawingLayer({
         : playback.drawings.has(id)
           ? 'past'
           : 'future';
+  const renderMark = (item: BoardDrawing, part: 'shape' | 'label') => {
+    const mark = <DrawingShape drawing={item} halo={halo} part={part} scale={scale} />;
+    return item.motion && clock ? (
+      <MovingMark clock={clock} item={item}>
+        {mark}
+      </MovingMark>
+    ) : (
+      mark
+    );
+  };
   const area = marquee ? boxBetween(marquee.from, marquee.to) : null;
   return (
     <>
@@ -107,7 +121,7 @@ export function DrawingLayer({
               data-shape={item.shape}
               data-playback={emphasis(item.id)}
             >
-              <DrawingShape drawing={item} halo={halo} part="shape" scale={scale} />
+              {renderMark(item, 'shape')}
             </g>
           ))}
           {streaming.length > 0 && (
@@ -130,7 +144,7 @@ export function DrawingLayer({
               data-shape={item.shape}
               data-playback={emphasis(item.id)}
             >
-              <DrawingShape drawing={item} halo={halo} part="label" scale={scale} />
+              {renderMark(item, 'label')}
             </g>
           ))}
           {outlines.map((item) => (
@@ -273,5 +287,29 @@ function SelectionOutline({ drawing, zoom }: { drawing: BoardDrawing; zoom: numb
       strokeWidth={1 / zoom}
       strokeDasharray={drawing.locked ? undefined : `${4 / zoom} ${4 / zoom}`}
     />
+  );
+}
+
+function MovingMark({
+  item,
+  clock,
+  children,
+}: {
+  item: BoardDrawing;
+  clock: DrawingClock;
+  children: ReactNode;
+}) {
+  const seconds = useSyncExternalStore(clock.subscribe, clock.read);
+  const pivot = useMemo(() => motionPivot(item), [item]);
+  if (seconds === null || !item.motion) return children;
+  const { x, y, rotation, scale, opacity } = drawingPose(item.motion, seconds);
+  return (
+    <g
+      data-animation={item.id}
+      transform={`translate(${x + pivot.x} ${y + pivot.y}) rotate(${rotation}) scale(${scale}) translate(${-pivot.x} ${-pivot.y})`}
+      opacity={opacity}
+    >
+      {children}
+    </g>
   );
 }

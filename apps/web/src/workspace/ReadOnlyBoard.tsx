@@ -29,6 +29,7 @@ import { applyLook, lookOf } from './canvas-theme';
 
 import type { Beat } from '@opsis/schema';
 import { followCanvasStep } from './playback';
+import { createDrawingClock, type DrawingClock } from './drawing-playback';
 import { canPlay, playbackTimeline } from '@opsis/schema';
 import { PageModel } from './CanvasModel';
 import { setNarrationSource } from './narrator';
@@ -46,6 +47,7 @@ const noEdit = () => undefined;
 export function PublicCanvas({
   board,
   playback = null,
+  drawingClock,
   label = 'Read-only diagram',
   className = '',
   process: shared,
@@ -56,6 +58,7 @@ export function PublicCanvas({
   process?: ReturnType<typeof useProcessEngine>;
   /** What the process player has reached, so the diagram reveals step by step. */
   playback?: PlaybackFocus | null;
+  drawingClock?: DrawingClock;
   label?: string;
   className?: string;
   /** Overlays, such as the page bar and the player. */
@@ -99,7 +102,7 @@ export function PublicCanvas({
         <Background />
         {/* Top right, clear of the page bar and the player along the bottom. */}
         <Controls showInteractive={false} position="top-right" />
-        <DrawingLayer playback={playback} drawing={drawing} />
+        <DrawingLayer clock={drawingClock} playback={playback} drawing={drawing} />
       </ReactFlow>
       {children}
     </section>
@@ -140,6 +143,7 @@ function ReadOnlyPage({
   const board = useMemo(() => boardPage(whole, pageId), [whole, pageId]);
   const flow = useReactFlow();
   const stage = useRef<HTMLDivElement>(null);
+  const [drawingClock] = useState(createDrawingClock);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [playback, setPlayback] = useState<PlaybackFocus | null>(null);
   const process = useProcessEngine(board);
@@ -165,6 +169,7 @@ function ReadOnlyPage({
   }, [boardId, pageId]);
   return (
     <PublicCanvas
+      drawingClock={drawingClock}
       board={board}
       playback={playback}
       process={process}
@@ -197,6 +202,7 @@ function ReadOnlyPage({
           <Suspense fallback={<p role="status">Loading player…</p>}>
             <ProcessPlayer
               stage={stage}
+              onDrawingTime={drawingClock.set}
               board={board}
               disabled={false}
               process={process}

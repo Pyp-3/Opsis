@@ -62,6 +62,33 @@ function useTimeline(board: BoardDocument) {
   return useMemo(() => JSON.parse(told) as Beat[], [told]);
 }
 
+/** Drawing marks are seek points on one continuous clock. The graph and 3D
+ * steps on either side still occupy one unit each on the process slider. */
+function drawingTrack(beats: Beat[]) {
+  const first = beats.findIndex((beat) => beat.scene?.drawing);
+  if (first === -1) return null;
+  const times: number[] = [];
+  for (const { scene } of beats.slice(first)) {
+    if (!scene?.drawing || scene.from === undefined) break;
+    times.push(scene.from);
+  }
+  const duration = times.at(-1);
+  if (!duration) return null;
+  const last = first + times.length - 1;
+  // An off-grid endpoint must still be reachable by dragging to the end.
+  const step = Number(duration.toFixed(2)) === duration ? 0.01 : 'any';
+  const at = (seconds: number) => {
+    const next = times.findIndex((time) => time > seconds);
+    return next === -1 ? last : first + next - 1;
+  };
+  const marker = (index: number) => {
+    if (index < first) return index;
+    if (index > last) return first + duration + (index - last);
+    return first + times[index - first]!;
+  };
+  return { first, last, duration, step, at, marker };
+}
+
 /** Owns playback timing, narration resources, and keyboard subscriptions. */
 export function useProcessPlayback(
   board: BoardDocument,
@@ -69,8 +96,11 @@ export function useProcessPlayback(
   onBeat: (beats: Beat[], index: number) => void,
 ) {
   const beats = useTimeline(board);
+  const track = useMemo(() => drawingTrack(beats), [beats]);
   const [position, setPosition] = useState(0);
-  const index = Math.min(position, beats.length - 1);
+  const startIndex = Math.min(position, beats.length - 1);
+  const startBeat = beats[startIndex]!;
+  const drawing = startBeat.scene?.drawing ? track : null;
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [narrate, setNarrate] = useState(false);
@@ -93,32 +123,36 @@ export function useProcessPlayback(
       : synth
         ? 'system'
         : 'off';
+  const [sample, setSample] = useState<{ beat: Beat; time: number } | null>(null);
+  const seconds = sample?.beat === startBeat ? sample.time : (startBeat.scene?.from ?? 0);
+  const index = drawing ? drawing.at(seconds) : startIndex;
   const beat = beats[index]!;
   const last = index >= beats.length - 1;
-  const [sample, setSample] = useState<{ beat: Beat; time: number } | null>(null);
-  const seconds = sample?.beat === beat ? sample.time : (beat.scene?.from ?? 0);
-  const clock = useRef({ beat, seconds });
+  const stopAtEnd = drawing?.last === beats.length - 1 && engine === 'off';
+  const clock = useRef({ beat: startBeat, seconds });
   // One clock owns both the pose and the playhead. Resume at the same sample
-  // after a pause or speed change, but start at the selected pose after a seek.
+  // after a pause or speed change. Crossing a drawing mark must not restart
+  // the clock, even when several keyframes fit into one animation frame.
   useEffect(() => {
-    if (clock.current.beat !== beat) {
-      clock.current = { beat, seconds: beat.scene?.from ?? 0 };
+    if (clock.current.beat !== startBeat) {
+      clock.current = { beat: startBeat, seconds: startBeat.scene?.from ?? 0 };
       setSample(null);
     }
-    const end = beat.scene?.to;
-    if (!playing || disabled || !end) return;
+    if (!playing || disabled || !startBeat.scene?.to) return;
+    const end = drawing?.duration ?? startBeat.scene.to;
     const start = performance.now();
     const offset = clock.current.seconds;
     let frame: number;
     const tick = (now: number) => {
       const time = Math.min(end, offset + (Math.max(0, now - start) * speed) / 1000);
       if (time >= end) {
-        setPosition(index + 1);
+        setPosition(drawing?.last ?? startIndex + 1);
+        if (stopAtEnd) setPlaying(false);
         return;
       }
-      if (time - clock.current.seconds >= speed / 30) {
+      if (drawing || time - clock.current.seconds >= speed / 30) {
         clock.current.seconds = time;
-        setSample({ beat, time });
+        setSample({ beat: startBeat, time });
       }
       frame = requestAnimationFrame(tick);
     };
@@ -131,7 +165,7 @@ export function useProcessPlayback(
       document.removeEventListener('visibilitychange', hide);
       cancelAnimationFrame(frame);
     };
-  }, [beat, index, playing, disabled, speed]);
+  }, [startBeat, startIndex, drawing, stopAtEnd, playing, disabled, speed]);
 
   const onBeatRef = useRef(onBeat);
   useEffect(() => {
@@ -234,7 +268,26 @@ export function useProcessPlayback(
 
   useEffect(() => () => synth?.cancel(), [synth]);
 
-  const go = (next: number) => setPosition(Math.max(0, Math.min(beats.length - 1, next)));
+  const go = (next: number, time?: number) => {
+    const target = Math.max(0, Math.min(beats.length - 1, next));
+    const selected = beats[target]!;
+    if (drawing || selected.scene?.drawing) setPlaying(false);
+    if (selected.scene?.drawing) {
+      const seconds = time ?? selected.scene.from ?? 0;
+      clock.current = { beat: selected, seconds };
+      setSample({ beat: selected, time: seconds });
+    }
+    setPosition(target);
+  };
+  const seek = (value: number) => {
+    if (!track || value < track.first) return go(Math.round(value));
+    const end = track.first + track.duration;
+    if (value >= end) return go(track.last + Math.round(value - end));
+    // Subtracting a graph prefix can introduce a fractional rounding error at a mark.
+    const elapsed = value - track.first;
+    const time = track.step === 'any' ? elapsed : Number(elapsed.toFixed(2));
+    go(track.at(time), time);
+  };
   const toggle = () => {
     setSpeechIssue('');
     if (!playing && last) setPosition(0);
@@ -300,6 +353,8 @@ export function useProcessPlayback(
     beat,
     last,
     go,
+    track,
+    seek,
     toggle,
   };
 }

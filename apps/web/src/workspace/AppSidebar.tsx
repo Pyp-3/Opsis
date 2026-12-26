@@ -409,7 +409,11 @@ function CanvasRail({
           <h2 className="rail-section-title">
             Drawing marks <span>{marks.length}</span>
           </h2>
-          <p className="rail-empty">Play the process to follow the drawing one group at a time.</p>
+          <p className="rail-empty">
+            {marks.some((mark) => mark.motion)
+              ? 'Play the process to watch the animation or drag the timeline to a specific moment.'
+              : 'Play the process to follow the drawing one group at a time.'}
+          </p>
         </section>
       )}
       {board && !standalone && mode === 'canvas' && (

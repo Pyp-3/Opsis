@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMAIL_DEMO, type BoardDocument, type BoardDrawing } from '@opsis/schema';
 import type { ComponentProps } from 'react';
+import { createDrawingClock, drawingMotionBounds } from './drawing-playback';
 import { DrawingLayer } from './CanvasDrawingLayer';
 
 type DrawingState = ComponentProps<typeof DrawingLayer>['drawing'];
@@ -93,4 +94,33 @@ describe('canvas drawing layer', () => {
     expect(container.querySelector('[data-handle]')).toBeNull();
     expect(container.querySelector('[data-drawing="visible"]')).not.toBeNull();
   });
+});
+
+it('moves the anchored shape and its label about one pivot and restores the drawing when playback ends', () => {
+  const clock = createDrawingClock();
+  const moving: BoardDrawing = {
+    ...shape,
+    anchorId: 'sender',
+    motion: {
+      pivot: [-20, 0],
+      keyframes: [{ time: 2, x: 20, rotation: 180, scale: 2, opacity: 0 }],
+    },
+  };
+  const page = { ...board, drawings: [moving] };
+  const { container } = render(<DrawingLayer clock={clock} drawing={drawing({ board: page })} />);
+  expect(container.querySelector('[data-animation]')).toBeNull();
+  act(() => clock.set(1));
+  const layers = container.querySelectorAll('[data-animation=visible]');
+  expect(layers).toHaveLength(2);
+  for (const group of layers) {
+    expect(group.getAttribute('transform')).toBe(
+      'translate(110 215) rotate(90) scale(1.5) translate(-100 -215)',
+    );
+    expect(group.getAttribute('opacity')).toBe('0.5');
+  }
+  act(() => clock.set(null));
+  expect(container.querySelector('[data-animation]')).toBeNull();
+  expect(moving.x).toBe(0);
+  const sweep = drawingMotionBounds(page);
+  expect(Math.max(...sweep.map((b) => b.y + b.height))).toBeGreaterThanOrEqual(215 + 1.5 * 40);
 });

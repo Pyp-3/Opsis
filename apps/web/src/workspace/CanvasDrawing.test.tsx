@@ -54,10 +54,10 @@ const initial: BoardDocument = {
   ],
 };
 
-function setup() {
+function setup(board = initial) {
   let history!: ReturnType<typeof useBoardHistory>;
   function Canvas() {
-    history = useBoardHistory({ board: initial, past: [], future: [] });
+    history = useBoardHistory({ board, past: [], future: [] });
     const drawing = useCanvasDrawing({ ...history, editable: true, onSelect: () => {} });
     return (
       <>
@@ -81,6 +81,124 @@ function setup() {
   };
   return { ...view, surface, start, history: () => history };
 }
+
+describe('drawing animation', () => {
+  function inspect(motion?: BoardDrawing['motion'], locked = false) {
+    const id = locked ? 'locked' : shape.id;
+    const board = motion
+      ? {
+          ...initial,
+          drawings: initial.drawings!.map((item) => (item.id === id ? { ...item, motion } : item)),
+        }
+      : initial;
+    const view = setup(board);
+    expect(screen.queryByText('Animation')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    const edge = { clientX: locked ? 2240 : 240, clientY: 400, button: 0 };
+    fireEvent.pointerDown(view.surface, edge);
+    fireEvent.pointerUp(view.surface, edge);
+    fireEvent.click(screen.getByText('Animation'));
+    return view.history;
+  }
+
+  const edit = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('adds an anchored drawing animation as one edit and restores it through undo and redo', () => {
+    const history = inspect();
+    edit('Time (s)', '2.5');
+    edit('Turn (°)', '360');
+    edit('Easing', 'smooth');
+    fireEvent.click(screen.getByText('Pivot offset'));
+    edit('Pivot X', '-20');
+    expect(history().board).toEqual(initial);
+    click('Add keyframe');
+    const motion = { keyframes: [{ time: 2.5, rotation: 360, easing: 'smooth' }], pivot: [-20, 0] };
+    expect(history().board!.drawings![0]).toEqual({ ...shape, motion });
+    expect(history().snapshot.past).toEqual([initial]);
+    click('Undo test edit');
+    expect(history().board).toEqual(initial);
+    click('Redo test edit');
+    expect((screen.getByLabelText('Turn (°)') as HTMLInputElement).value).toBe('360');
+    click('Remove animation');
+    expect(history().board).toEqual(initial);
+  });
+
+  it('edits sparse agent keyframes and rejects duplicate times without changing the board', () => {
+    const start = { time: 0, x: 20, opacity: 0 };
+    const end = { time: 3, y: -10, easing: 'hold' as const };
+    const history = inspect({ keyframes: [start, end], pivot: [4, 5] });
+    edit('Animation keyframe', '3');
+    edit('Scale', '1.5');
+    click('Update keyframe');
+    edit('Animation keyframe', 'new');
+    edit('Time (s)', '3');
+    edit('Animation opacity', '1');
+    click('Add keyframe');
+    expect(screen.getByRole('alert').textContent).toMatch(/time/i);
+    expect(history().snapshot.past).toHaveLength(1);
+    edit('Time (s)', '1');
+    click('Add keyframe');
+    const motion = () => history().board!.drawings![0]!.motion;
+    expect(motion()).toEqual({
+      keyframes: [start, { time: 1, opacity: 1 }, { ...end, scale: 1.5 }],
+      pivot: [4, 5],
+    });
+    click('Delete keyframe');
+    expect(motion()!.keyframes).toEqual([start, { ...end, scale: 1.5 }]);
+    edit('Animation keyframe', '3');
+    click('Delete keyframe');
+    expect(screen.getByRole('alert').textContent).toMatch(/after time zero/i);
+    expect(motion()!.keyframes).toHaveLength(2);
+  });
+
+  it('lets a reader inspect every keyframe on a locked drawing without editing it', () => {
+    const history = inspect(
+      {
+        keyframes: [
+          { time: 1, x: 5 },
+          { time: 2, x: 10 },
+        ],
+      },
+      true,
+    );
+    edit('Animation keyframe', '2');
+    const x = screen.getByLabelText('Offset X') as HTMLInputElement;
+    expect(x.value).toBe('10');
+    expect(x.matches(':disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Remove animation' })).toBeNull();
+    expect(history().snapshot.past).toHaveLength(0);
+  });
+
+  it('tracks inherited values when retiming and restores the saved draft on undo', () => {
+    const first = { time: 1, x: 12 };
+    const second = { time: 2, y: -5 };
+    const history = inspect({ keyframes: [first, second] });
+    edit('Animation keyframe', '2');
+    const x = screen.getByLabelText('Offset X') as HTMLInputElement;
+    expect(x.placeholder).toBe('12');
+    edit('Time (s)', '0.5');
+    expect(x.placeholder).toBe('0');
+    click('Update keyframe');
+    expect(history().board!.drawings![0]!.motion!.keyframes).toEqual([{ time: 0.5, y: -5 }, first]);
+    edit('Offset Y', '0');
+    click('Update keyframe');
+    click('Undo test edit');
+    expect((screen.getByLabelText('Offset Y') as HTMLInputElement).value).toBe('-5');
+  });
+
+  it('allows editing but prevents adding beyond 32 keyframes', () => {
+    const keyframes = Array.from({ length: 32 }, (_, x) => ({ time: x + 1, x }));
+    const history = inspect({ keyframes });
+    const menu = () => screen.getByLabelText('Animation keyframe') as HTMLSelectElement;
+    expect(menu().options).toHaveLength(32);
+    expect(menu().querySelector('[value="new"]')).toBeNull();
+    click('Delete keyframe');
+    expect(history().board!.drawings![0]!.motion!.keyframes).toEqual(keyframes.slice(1));
+    expect(menu().querySelector('[value="new"]')).not.toBeNull();
+  });
+});
 
 describe('selection rotation gestures', () => {
   it('rotates original drawings as one undoable edit, preserving attachments and locks', () => {

@@ -59,6 +59,7 @@ import {
   rotationCentre,
 } from '@opsis/schema';
 import { DrawingLayersPanel, useDrawingLayers } from './DrawingLayersPanel';
+import { DrawingMotionEditor } from './DrawingMotionEditor';
 import {
   boxBetween,
   drawingAt,
@@ -1018,6 +1019,13 @@ function DrawingProperties({
         <p className="drawing-count">
           <Lock size={12} aria-hidden /> Locked: unlock it to move or change it.
         </p>
+      )}
+      {selected && (single || selected.motion) && (
+        <DrawingMotionEditor
+          key={selected.id}
+          motion={selected.motion}
+          onChange={single ? (motion) => setSelected('motion', motion) : null}
+        />
       )}
       <fieldset className="drawing-fieldset" disabled={styleDisabled}>
         <div className="drawing-inks" role="radiogroup" aria-label="Ink">

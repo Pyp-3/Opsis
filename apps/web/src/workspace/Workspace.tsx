@@ -117,6 +117,7 @@ const SettingsPage = lazy(() =>
 import { navigate, usePath } from '../router';
 import type { Beat } from '@opsis/schema';
 import { followCanvasStep } from './playback';
+import { createDrawingClock } from './drawing-playback';
 import { canPlay } from '@opsis/schema';
 import { PageModel } from './CanvasModel';
 import { AppSidebar, applySavedRailWidth, CLOSE_RAIL, type SidebarMode } from './AppSidebar';
@@ -173,6 +174,7 @@ function BoardWorkspace({
   const [arranging, setArranging] = useState(false);
   const [chatSending, setChatSending] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
+  const [drawingClock] = useState(createDrawingClock);
   const [playerOpen, setPlayerOpen] = useState(false);
   const illustrator = useIllustrator(boardRef, setBoard, usageBoardRef);
   const favorites = useBoardFavorites();
@@ -1087,6 +1089,7 @@ function BoardWorkspace({
                   lineWidth={1}
                 />
                 <DrawingLayer
+                  clock={drawingClock}
                   playback={playback}
                   drawing={drawing}
                   provisional={generation.busy ? generation.activity.drawings : undefined}
@@ -1270,6 +1273,7 @@ function BoardWorkspace({
                   <Suspense fallback={<p role="status">Loading player…</p>}>
                     <ProcessPlayer
                       stage={stage}
+                      onDrawingTime={drawingClock.set}
                       key={library.activeId}
                       board={board}
                       disabled={working || !canvasVisible}

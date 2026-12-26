@@ -258,6 +258,9 @@
   font-size: 15px;
   line-height: 1.55;
 }
+.player-caption.is-drawing {
+  font-variant-numeric: tabular-nums;
+}
 .process-player .process-data {
   animation: player-fade-in 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
@@ -414,6 +417,12 @@
   transition:
     left 520ms var(--ease),
     transform 180ms var(--ease);
+}
+/* Drawing frames already interpolate the playhead. Easing would put it
+   half a second behind the canvas and dragged pointer. */
+.player-track.is-drawing .player-track-fill,
+.player-track.is-drawing .player-track-thumb {
+  transition: none;
 }
 .player-track:hover .player-track-thumb {
   transform: translate(-50%, -50%) scale(1.15);
