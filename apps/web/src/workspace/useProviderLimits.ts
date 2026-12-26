@@ -27,7 +27,11 @@ export function useProviderLimits(active: LimitProvider | null) {
   // When this view last asked for each check, so a failing one is not retried every minute.
   const asked = useRef(new Map<LimitProvider, number>());
 
+  const requestNumber = useRef(0);
+  const latestRefresh = useRef(new Map<LimitProvider, number>());
   const load = useCallback(async (refresh?: readonly LimitProvider[]) => {
+    const sequence = ++requestNumber.current;
+    for (const provider of refresh ?? []) latestRefresh.current.set(provider, sequence);
     try {
       const response = await fetch(
         refresh ? '/v1/providers/limits/refresh' : '/v1/providers/limits',
@@ -42,7 +46,22 @@ export function useProviderLimits(active: LimitProvider | null) {
       if (!response.ok) return null;
       const parsed = ProviderLimitsResponseSchema.safeParse(await response.json());
       if (!parsed.success) return null;
-      setEntries(parsed.data.providers);
+      const pending = new Map(latestRefresh.current);
+      setEntries((current) =>
+        parsed.data.providers.map((entry) => {
+          const previous = current.find((item) => item.provider === entry.provider);
+          // A snapshot taken before a concurrent refresh must not roll back its usage.
+          if (
+            previous &&
+            ((pending.get(entry.provider) ?? 0) > sequence ||
+              (previous.limits &&
+                entry.limits &&
+                Date.parse(previous.limits.observedAt) > Date.parse(entry.limits.observedAt)))
+          )
+            return previous;
+          return entry;
+        }),
+      );
       setNow(Date.now());
       return parsed.data.providers;
     } catch {
@@ -52,13 +71,25 @@ export function useProviderLimits(active: LimitProvider | null) {
   }, []);
 
   const refresh = useCallback(
-    (provider: LimitProvider) => {
+    async (provider: LimitProvider) => {
       setEntries((current) =>
         current.map((entry) =>
           entry.provider === provider ? { ...entry, checking: true } : entry,
         ),
       );
-      return load([provider]);
+      const response = load([provider]);
+      const sequence = latestRefresh.current.get(provider);
+      const result = await response;
+      if (!result && sequence === latestRefresh.current.get(provider)) {
+        setEntries((current) =>
+          current.map((entry) =>
+            entry.provider === provider
+              ? { ...entry, checking: false, problem: 'Could not refresh limits. Try again.' }
+              : entry,
+          ),
+        );
+      }
+      return result;
     },
     [load],
   );
