@@ -4,6 +4,21 @@ Last reviewed: 2026-12-26.
 
 ## Current delivery
 
+**Wireframe towns (2026-12-26).** A request for a simple street grid previously
+required manually building solids and hit the 64-part limit. The Model editor
+and both Chat paths now accept [a seeded town](docs/MODELS-3D.md#build-a-wireframe-town).
+The static view needs no graph. Traffic and packet flow share the same crossings
+and playback clock. Regression tests cover 4,096 buildings, packet conservation,
+blocked routes, undo, reload and guest playback. The 1280 × 720 check caught a
+caption covering the counters. They now sit above it. Individual building edits
+and CAD export of procedural geometry remain outside this delivery.
+
+Linux verification passed lint, typecheck, Rust checks and 26 tests, 767 Vitest
+tests on Node 26, desktop vet, seven Go packages under the race detector,
+native integration and 30 hidden WebView checks. All 115 browser cases passed
+on each host. The packaged browser run used the local Linux executable.
+See the [trade-offs](docs/REFACTORING.md#wireframe-town-decisions-2026-12-26).
+
 **Adaptive Chat and canvas playback (2026-12-26).** The previous instructions
 encouraged four to nine concepts and validation required at least one. Regression
 tests reproduced rejected standalone drawings, repairs of valid focus edits,

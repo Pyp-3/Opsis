@@ -29,6 +29,48 @@ Play, pause, change speed or scrub without editing the board. Readers with a
 shared link can play it too. Camera position, playback time and temporary
 exploded views are local to the view.
 
+## Build a wireframe town
+
+Try this in Chat with **Demo · local** or a connected agent.
+
+> Model a 5 by 5 miniature town. Just the grid and one wireframe box per block.
+> No flowchart, traffic or decorations.
+
+**Apply model** saves the town. Drag to orbit, Shift-drag to pan, scroll to zoom
+or choose **Top** to see the streets as a graph. **Wireframe** also works on
+ordinary solids. The Model editor saves the choice on this page. Toggling it on
+Canvas, in a preview or as a reader changes only your view.
+
+For an animated example try this on a fresh page.
+
+> Build a 12 by 8 wireframe town. Simulate 48 cars and 6 packets per tick with
+> capacity 1. Use one bridge. Preview at 6 seconds.
+
+Or choose **Model → Add town**, edit the settings and select **Update town**.
+Use **Play motion** to run, pause or scrub through 24 simulated seconds.
+On Canvas, **Play the process** introduces the town and plays the simulation
+in four steps. Change **Crossings** to **Closed**, update and replay to compare
+how many trips finish and how many packets get through. Dashed red lines mark
+closed crossings. You can undo a change or duplicate a page to compare layouts.
+
+- Choose 1–64 rows and columns, up to 4,096 buildings. **Layout seed**
+  (0–999999) repeats the same skyline for a given grid and height limit.
+  **Max floors** ranges from 1 to 40. Each block spans 48 model millimetres
+  and a floor adds 4 mm. Zoom in to examine a dense grid.
+- Set **Cars** (0–256) and **Packets / tick** (0–16) to zero for a static town.
+  Amber cars take shortest routes to corners across town. Signals change which
+  direction has priority. Each junction accepts one arrival per half second.
+  Several cars can wait together. Stranded drivers have no route across.
+- Mint packets leave the central ring for seeded destinations every quarter
+  second. Each directed link carries 1–8 packets per tick. Older packets
+  go first. Excess traffic queues and unreachable destinations count as drops.
+  The counters include coincident markers that look like one dot.
+- The two simulations share crossings. They use synthetic data and make no
+  network calls. The page stores one town's settings. Reloading regenerates the
+  geometry and starts the clock at zero. Town buildings are edited together.
+  The 64-part budget, mass calculations and CAD exports apply to individual
+  solids. Use board JSON to transfer the town and its simulation settings.
+
 ## Open a working mechanism
 
 Save [Tidewheel.json](examples/Tidewheel.json) to your computer. Choose **Import

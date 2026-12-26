@@ -354,3 +354,25 @@ demo diagrams and fake CLI runners. No live account is needed.
   when framed as a full revolution. Fitting the hinge arc at its endpoints and
   extrema keeps the camera still. A per-frame fit would hide motion. Tests
   check positive and negative sweeps around each axis against sampled poses.
+
+## Wireframe town decisions (2026-12-26)
+
+- **Line rendering.** A triangulated box has six unwanted face diagonals.
+  Filtering coplanar edges leaves twelve edges even after rotation. Keeping the
+  existing depth buffer for picking avoids losing the ability to select a face
+  by clicking its interior. Very small or overlapping features can still be
+  hard to distinguish. Only the Model editor persists the view.
+- **Town generation.** Expanding 4,096 boxes into editable parts exceeds the
+  64-part contract and multiplies history size. A bounded recipe takes under
+  400 bytes in the scene test. Both hosts validate the same settings. The
+  renderer derives boxes locally, behind any individual solids. The trade-off
+  is group editing and no town geometry in solid exports.
+- **Simulation.** A moving decoration would continue through a severed road.
+  Both systems route on the same graph. Fixed steps and a 24-second window
+  keep scrubbing repeatable. Packet conservation and route tests exercise both
+  grid limits. Queued markers can overlap, so counters report the totals.
+  The model is illustrative and assumes unlimited waiting space at a junction.
+- **Requested content.** Instructions that only describe solids invite a
+  long list of boxes. Chat and Model now propose a reviewed town patch.
+  Simulation stays off unless requested. Demo uses a small vocabulary and can
+  misread phrasing. A regression covers “one box per block” with no flowchart.
